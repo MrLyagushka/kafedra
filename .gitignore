@@ -1,0 +1,16 @@
+# данные и运行时
+kafedra.db
+kafedra.db-shm
+kafedra.db-wal
+backups/
+logs/
+.run/
+__pycache__/
+*.pyc
+
+# скриншоты тестов (сами тест-скрипты shots/*.py в репозитории)
+shots/*.png
+
+# посторонние материалы, не относящиеся к платформе
+Лабы_ЭВМ/
+motionsites-web-builder/

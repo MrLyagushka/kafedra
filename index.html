@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кафедра — платформа для репетиторов</title>
+<meta name="description" content="Кафедра: курсы, ученики, индивидуальное расписание занятий, проверка домашних заданий и уведомления в браузере.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============ tokens ============ */
+:root{
+  --bg:#000000;
+  --panel:#0d0d10;
+  --panel2:#131318;
+  --line:rgba(255,255,255,.09);
+  --line2:rgba(255,255,255,.16);
+  --txt:#f4f2ee;
+  --mut:rgba(244,242,238,.62);
+  --mut2:rgba(244,242,238,.40);
+  --gold:#c9b48f;
+  --gold-deep:#b8a58a;
+  --ink:#16120d;
+  --green:#5fd39a;
+  --amber:#e8c268;
+  --red:#e88a7d;
+  --blue:#8ab4e8;
+  --serif:'Playfair Display',Georgia,'Times New Roman',serif;
+  --sans:'Inter',-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none !important}
+html,body{background:var(--bg);color:var(--txt);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;overflow-x:hidden}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+::selection{background:var(--gold);color:var(--ink)}
+svg{display:block}
+
+/* ============ landing / hero ============ */
+#landing{position:fixed;inset:0;overflow:hidden;background:#000}
+#landing.gone{display:none}
+
+.nav{position:absolute;z-index:5;left:8vw;right:8vw;top:4.6vh;height:4.4vh;
+  display:flex;align-items:center;justify-content:space-between;font-size:max(11px,.78vw);font-weight:500;
+  opacity:0;animation:navIn .9s cubic-bezier(.2,.8,.2,1) .7s forwards}
+@keyframes navIn{from{opacity:0;transform:translateY(-1.2vh)}to{opacity:1;transform:none}}
+.logo{display:flex;align-items:center;gap:.7vw;background:none;border:0;color:var(--txt)}
+.logo-tile{width:2.1vw;height:2.4vw;min-width:22px;min-height:25px;background:var(--gold-deep);border-radius:.35vw;position:relative;flex:none}
+.logo-tile::after{content:"";position:absolute;left:32%;top:18%;width:24%;height:64%;background:var(--ink);border-radius:1px}
+.logo-name{font-family:var(--serif);font-size:max(17px,1.55vw);line-height:1;text-align:left}
+.logo-sub{font-size:max(8px,.6vw);color:var(--mut);font-weight:400;margin-top:.25em;letter-spacing:.02em}
+.nav-links{display:flex;gap:2.3vw;margin-left:2vw}
+.nav-links button{background:none;border:0;color:var(--txt);opacity:.88;font-size:inherit;font-weight:500;display:flex;align-items:center;gap:.35vw;padding:.4em 0;white-space:nowrap}
+.nav-links button:hover{opacity:1}
+.nav-links svg{width:.6vw;height:.6vw;min-width:7px;min-height:7px;stroke:currentColor;stroke-width:1.6;fill:none;opacity:.7}
+.nav-right{display:flex;align-items:center;gap:2.4vw}
+.nav-signin{background:none;border:0;color:var(--txt);font-size:inherit;font-weight:500;opacity:.88;white-space:nowrap}
+.nav-signin:hover{opacity:1}
+.pill{background:#fff;color:#000;border:0;border-radius:.4vw;padding:.55vw 1vw;font-size:inherit;font-weight:600;transition:transform .18s ease;white-space:nowrap}
+.pill:hover{transform:translateY(-1px)}
+
+.wordmark{position:absolute;z-index:1;left:50%;transform:translateX(-50%);
+  --fs:min(38vh,20.5vw);top:calc(46.5vh - var(--fs)*.82);
+  font:400 var(--fs)/1 var(--serif);letter-spacing:-.02em;color:#fff;white-space:nowrap;
+  opacity:0;animation:markIn 1.4s cubic-bezier(.2,.8,.2,1) .15s forwards}
+@keyframes markIn{from{opacity:0;transform:translateX(-50%) translateY(4vh);filter:blur(14px)}to{opacity:1;transform:translateX(-50%);filter:blur(0)}}
+
+.linkrow{position:absolute;z-index:1;top:51.1vh;left:50%;transform:translateX(-50%);
+  display:flex;gap:2.1vw;font-size:max(10px,.74vw);font-weight:500;color:var(--mut);white-space:nowrap;
+  opacity:0;animation:rowIn .9s cubic-bezier(.2,.8,.2,1) .85s forwards}
+@keyframes rowIn{from{opacity:0;transform:translateX(-50%) translateY(1.2vh)}to{opacity:1;transform:translateX(-50%)}}
+.linkrow span{transition:color .2s}
+.linkrow span:hover{color:var(--txt)}
+
+.hero-feats{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:3.4vh;
+  display:flex;gap:2.6vw;font-size:max(10px,.72vw);color:var(--mut);align-items:center;
+  opacity:0;animation:rowIn2 .9s ease 1.5s forwards}
+@keyframes rowIn2{from{opacity:0}to{opacity:1}}
+.hero-feats .hf{display:flex;align-items:center;gap:.55vw}
+.hero-feats svg{width:1.05vw;height:1.05vw;min-width:13px;min-height:13px;stroke:var(--gold);stroke-width:1.5;fill:none}
+
+/* ---- books ---- */
+#books{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:1600px}
+.bookw{position:absolute;width:var(--bw);height:var(--bh);transform-style:preserve-3d}
+.brise{width:100%;height:100%;transform-style:preserve-3d}
+/* книги рисуются в 2x и уменьшаются вдвое: растер 3D-слоя не пикселит при наклоне и волне */
+.bscale{width:var(--bw2);height:var(--bh2);transform:scale(.5);transform-origin:0 0;transform-style:preserve-3d}
+.b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
+.bface{position:absolute;backface-visibility:hidden}
+.f-cover{inset:0;transform:translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px;overflow:hidden;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px}
+.f-spine{width:var(--d2);height:100%;left:50%;top:0;margin-left:calc(var(--d2)/-2);
+  transform:rotateY(-90deg) translateZ(calc(var(--bw2)/2));border-radius:4px}
+.f-pages{width:var(--d2);height:calc(100% - 12px);left:50%;top:6px;margin-left:calc(var(--d2)/-2);
+  transform:rotateY(90deg) translateZ(calc(var(--bw2)/2 - 4px));
+  background:repeating-linear-gradient(90deg,#efe7d6 0 2px,#e3dac6 2px 4px)}
+.f-top{width:calc(100% - 8px);height:var(--d2);left:4px;top:50%;margin-top:calc(var(--d2)/-2);
+  transform:rotateX(90deg) translateZ(calc(var(--bh2)/2 - 4px));
+  background:repeating-linear-gradient(0deg,#efe7d6 0 2px,#e3dac6 2px 4px)}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  padding:9% 8%;overflow:hidden;text-rendering:optimizeLegibility}
+.cover svg{shape-rendering:geometricPrecision}
+.cover .ct{font-family:var(--serif);line-height:1.04;letter-spacing:.01em}
+.cover .cs{font-family:var(--sans);font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.cover .ca{font-family:var(--sans);font-weight:400;letter-spacing:.06em}
+.cover .deco{position:absolute;inset:0;pointer-events:none}
+.cover .deco svg{width:100%;height:100%}
+.cover>*{position:relative}
+
+/* ============ app shell ============ */
+#app{min-height:100vh;display:flex;flex-direction:column}
+#app[hidden]{display:none}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;
+  padding:14px clamp(16px,4vw,44px);background:rgba(0,0,0,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topbar .logo-name{font-size:20px}
+.topbar .logo-tile{width:22px;height:25px;border-radius:5px}
+.topbar .logo-sub{font-size:9px}
+.rolechip{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);
+  border:1px solid rgba(201,180,143,.4);border-radius:999px;padding:4px 12px}
+.topbar .spacer{flex:1}
+.iconbtn{position:relative;background:none;border:1px solid var(--line);color:var(--txt);width:38px;height:38px;
+  border-radius:10px;display:flex;align-items:center;justify-content:center;transition:border-color .15s}
+.iconbtn:hover{border-color:var(--line2)}
+.iconbtn svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none}
+.badge-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:999px;background:var(--gold);
+  color:var(--ink);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.userchip{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+.avatar{width:32px;height:32px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--gold);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;
+  padding:10px 18px;font-size:13px;font-weight:600;transition:transform .15s ease,background .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn-gold{background:var(--gold);color:var(--ink)}
+.btn-gold:hover{background:#d6c3a0}
+.btn-white{background:#fff;color:#000}
+.btn-ghost{background:transparent;color:var(--txt);border:1px solid var(--line2)}
+.btn-ghost:hover{border-color:var(--gold)}
+.btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
+.btn-danger{background:transparent;border:1px solid rgba(232,138,125,.45);color:var(--red)}
+.btn-danger:hover{background:rgba(232,138,125,.1)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none}
+
+.main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:34px clamp(16px,4vw,44px) 80px}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+h1.serif{font:400 clamp(30px,4vw,44px)/1.1 var(--serif);letter-spacing:-.01em}
+h2.serif{font:400 clamp(22px,2.6vw,30px)/1.15 var(--serif)}
+.sub{color:var(--mut);font-size:13.5px;margin-top:8px;max-width:60ch}
+.backlink{display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:var(--mut);font-size:13px;font-weight:500;margin-bottom:14px;padding:4px 0}
+.backlink:hover{color:var(--txt)}
+.backlink svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:30px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.stat .n{font:400 34px/1 var(--serif);color:var(--gold)}
+.stat .l{font-size:12px;color:var(--mut);margin-top:8px;letter-spacing:.02em}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px;
+  display:flex;flex-direction:column;gap:12px;transition:border-color .18s,transform .18s;text-align:left;color:var(--txt)}
+button.card:hover{border-color:rgba(201,180,143,.5);transform:translateY(-2px)}
+.card .bar{height:4px;border-radius:2px;margin:-6px -6px 2px}
+.card h3{font:500 19px/1.25 var(--serif)}
+.card .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
+.card .meta b{color:var(--txt);font-weight:600}
+.subject-tag{align-self:flex-start;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.card-new{border-style:dashed;align-items:center;justify-content:center;min-height:170px;color:var(--mut);gap:10px}
+.card-new:hover{color:var(--gold);border-color:rgba(201,180,143,.5)}
+.card-new svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.5;fill:none}
+.card-new span{font-size:13px;font-weight:500}
+
+.codepill{display:inline-flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line2);
+  border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;letter-spacing:.18em;color:var(--gold)}
+.codepill button{background:none;border:0;color:var(--mut);display:flex;padding:2px}
+.codepill button:hover{color:var(--txt)}
+.codepill svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7;fill:none}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:24px 0 22px;overflow-x:auto}
+.tabs button{background:none;border:0;color:var(--mut);font-size:13.5px;font-weight:500;padding:11px 16px;
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button:hover{color:var(--txt)}
+.tabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
+
+.row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:15px 18px;margin-bottom:10px;flex-wrap:wrap}
+.row .grow{flex:1;min-width:180px}
+.row .t{font-size:14.5px;font-weight:600}
+.row .d{font-size:12.5px;color:var(--mut);margin-top:4px;line-height:1.5}
+.row .actions{display:flex;gap:8px;flex-wrap:wrap}
+.daylabel{font:400 17px/1 var(--serif);color:var(--gold);margin:22px 0 12px;display:flex;align-items:center;gap:12px}
+.daylabel::after{content:"";flex:1;height:1px;background:var(--line)}
+.timechip{font-size:13px;font-weight:600;color:var(--txt);background:var(--panel2);border:1px solid var(--line2);
+  border-radius:8px;padding:6px 10px;flex:none;font-variant-numeric:tabular-nums}
+
+.status{font-size:11px;font-weight:600;letter-spacing:.04em;border-radius:999px;padding:4px 11px;flex:none}
+.st-wait{background:rgba(232,194,104,.13);color:var(--amber)}
+.st-done{background:rgba(95,211,154,.13);color:var(--green)}
+.st-none{background:rgba(255,255,255,.07);color:var(--mut)}
+.st-late{background:rgba(232,138,125,.13);color:var(--red)}
+.gradechip{font:500 15px/1 var(--serif);color:var(--green);border:1px solid rgba(95,211,154,.4);border-radius:8px;padding:6px 10px;flex:none}
+
+.empty{border:1px dashed var(--line2);border-radius:var(--r);padding:44px 24px;text-align:center;color:var(--mut)}
+.empty svg{width:30px;height:30px;stroke:var(--gold);stroke-width:1.4;fill:none;margin:0 auto 14px;opacity:.8}
+.empty .t{font-size:14.5px;font-weight:600;color:var(--txt);margin-bottom:6px}
+.empty .d{font-size:13px;max-width:44ch;margin:0 auto;line-height:1.55}
+
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.field label{font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.03em}
+.field input,.field select,.field textarea{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;
+  color:var(--txt);font-size:14px;padding:11px 13px;width:100%;transition:border-color .15s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--gold)}
+.field textarea{resize:vertical;min-height:96px;line-height:1.55}
+.field select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23c9b48f' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.field input[type="date"],.field input[type="time"],.field input[type="datetime-local"]{color-scheme:dark}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hint{font-size:11.5px;color:var(--mut2);line-height:1.5}
+.formerr{font-size:12.5px;color:var(--red);margin:-6px 0 12px;min-height:0}
+
+/* auth */
+.authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 18px;
+  background:radial-gradient(1100px 520px at 50% -10%,rgba(201,180,143,.09),transparent 65%),#000}
+.authcard{width:100%;max-width:430px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:34px 32px}
+.authcard .logo{margin-bottom:24px}
+.authcard h1{font:400 29px/1.15 var(--serif);margin-bottom:6px}
+.authcard .sub{margin-bottom:22px}
+.authtabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:22px}
+.authtabs button{flex:1;background:none;border:0;color:var(--mut);font-size:13px;font-weight:600;padding:9px;border-radius:8px}
+.authtabs button.on{background:var(--gold);color:var(--ink)}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.roleopt{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px 12px;text-align:center;color:var(--mut);transition:border-color .15s}
+.roleopt svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.5;fill:none;margin:0 auto 8px}
+.roleopt .t{font-size:13px;font-weight:600;color:var(--txt)}
+.roleopt .d{font-size:11px;margin-top:3px}
+.roleopt.on{border-color:var(--gold);color:var(--gold);background:rgba(201,180,143,.07)}
+.demo-row{display:flex;gap:10px;margin-top:18px}
+.demo-row .btn{flex:1}
+.auth-back{background:none;border:0;color:var(--mut2);font-size:12.5px;margin-top:20px;display:block;width:100%;text-align:center}
+.auth-back:hover{color:var(--txt)}
+
+/* bell dropdown */
+.bellwrap{position:relative}
+.bellpanel{position:absolute;right:0;top:calc(100% + 10px);width:min(380px,92vw);max-height:430px;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);z-index:60}
+.bellhead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--panel)}
+.bellhead .t{font-size:13px;font-weight:600}
+.bellhead button{background:none;border:0;color:var(--gold);font-size:11.5px;font-weight:600}
+.notif{display:flex;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
+.notif:hover{background:var(--panel2)}
+.notif:last-child{border-bottom:0}
+.notif .dot{width:7px;height:7px;border-radius:99px;background:var(--gold);flex:none;margin-top:6px}
+.notif.read .dot{background:transparent;border:1px solid var(--line2)}
+.notif .nt{font-size:12.8px;line-height:1.45}
+.notif .nd{font-size:11px;color:var(--mut2);margin-top:4px}
+.notif.read .nt{color:var(--mut)}
+.bellempty{padding:30px 16px;text-align:center;color:var(--mut);font-size:13px}
+
+/* modal */
+#modalroot{position:fixed;inset:0;z-index:100;display:none;align-items:flex-start;justify-content:center;
+  background:rgba(0,0,0,.66);backdrop-filter:blur(6px);overflow-y:auto;padding:6vh 16px 40px}
+#modalroot.open{display:flex}
+.modal{width:100%;max-width:600px;background:var(--panel);border:1px solid var(--line2);border-radius:18px;
+  padding:28px;animation:mIn .28s cubic-bezier(.2,.8,.2,1)}
+.modal.wide{max-width:760px}
+@keyframes mIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
+.modal-head h2{font:400 24px/1.2 var(--serif)}
+.modal-head .sub{margin-top:6px}
+.xbtn{background:none;border:1px solid var(--line);color:var(--mut);width:32px;height:32px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;flex:none}
+.xbtn:hover{color:var(--txt);border-color:var(--line2)}
+.xbtn svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;fill:none}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.subcard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.subcard .who{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.subcard .who .t{font-size:13.5px;font-weight:600}
+.subcard .answer{font-size:13.5px;line-height:1.6;color:var(--txt);background:rgba(0,0,0,.3);border:1px solid var(--line);
+  border-radius:9px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;margin-bottom:12px}
+.subcard .gmeta{font-size:11.5px;color:var(--mut2);margin-bottom:10px}
+.gradeline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.gradeline .field{margin:0;flex:1;min-width:130px}
+.commentbox{font-size:12.5px;color:var(--mut);line-height:1.55;border-left:2px solid var(--gold);padding-left:12px;margin-top:4px}
+
+/* files & tests */
+.filechip{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line2);
+  border-radius:9px;padding:7px 12px;font-size:12.5px;font-weight:500;color:var(--txt);max-width:100%;transition:border-color .15s}
+button.filechip:hover{border-color:var(--gold)}
+.filechip svg{width:14px;height:14px;stroke:var(--gold);stroke-width:1.6;fill:none;flex:none}
+.filechip span{color:var(--mut2);font-size:11px;flex:none}
+.filechip .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filechip button{background:none;border:0;color:var(--mut);display:flex;padding:2px;margin-left:2px}
+.filechip button:hover{color:var(--red)}
+.filechip button svg{width:11px;height:11px;stroke:currentColor}
+.filelist{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fielddrop{border:1px dashed var(--line2);border-radius:10px;padding:12px 14px;background:rgba(255,255,255,.02)}
+.fielddrop input[type="file"]{font-size:12.5px;color:var(--mut);width:100%}
+.fielddrop input[type="file"]::file-selector-button{background:var(--panel2);border:1px solid var(--line2);color:var(--txt);
+  border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;margin-right:12px;cursor:pointer}
+.fielddrop input[type="file"]::file-selector-button:hover{border-color:var(--gold)}
+.qrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.qrow input{flex:1;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);font-size:14px;padding:10px 13px}
+.qrow input:focus{outline:none;border-color:var(--gold)}
+.qrow .xbtn{width:30px;height:30px}
+.qnum{font-size:12px;color:var(--gold);font-weight:600;flex:none;width:20px;text-align:right}
+.qa{border-left:2px solid var(--line2);padding-left:12px;margin-bottom:12px}
+.qa .qt{font-size:13px;font-weight:600;margin-bottom:5px}
+.qa .qv{font-size:13.5px;line-height:1.55;color:var(--txt);white-space:pre-wrap;word-break:break-word}
+.qa .qv.empty{color:var(--mut2)}
+.qcard{border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+.qcard .qrow{margin-bottom:8px}
+.qcard .q-text{width:auto}
+.qcard .q-type{width:auto}
+.qcard .q-text:focus,.qcard .q-correct:focus,.qopt .q-opt:focus{outline:none;border-color:var(--gold)}
+.q-type{background:var(--panel2);border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:9px 10px;font-size:12.5px;flex:none}
+.q-correct,.qopt .q-opt{width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);font-size:13px;padding:9px 12px}
+.q-choice-block{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.qopt{display:flex;gap:8px;align-items:center}
+.qopt input[type="radio"]{accent-color:var(--gold);width:16px;height:16px;flex:none;cursor:pointer}
+.qopt .q-opt{flex:1}
+.qopt .xbtn{width:28px;height:28px;flex:none}
+.qfiles{margin-top:8px}
+.qfiles .fielddrop{padding:8px 10px}
+.qbadge{margin-left:8px}
+
+/* weekday picker (серии занятий) */
+.wdpick{display:flex;flex-direction:column;gap:6px}
+.wdrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;transition:border-color .15s,background .15s}
+.wdrow input[type="checkbox"]{accent-color:var(--gold);width:16px;height:16px;flex:none;cursor:pointer}
+.wdrow span{flex:1;font-size:13px;font-weight:600}
+.wdrow input[type="time"]{width:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;color:var(--txt);padding:6px 8px;font-size:12.5px}
+.wdrow input[type="time"]:disabled{opacity:.35}
+.wdrow.on{border-color:rgba(201,180,143,.5);background:rgba(201,180,143,.06)}
+
+/* calendar */
+.cal-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.cal-seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex:none}
+.cal-seg button{background:none;border:0;color:var(--mut);font-size:12.5px;font-weight:600;padding:8px 14px;cursor:pointer}
+.cal-seg button.on{background:var(--gold);color:#161006}
+.cal-nav{display:flex;gap:6px;align-items:center}
+.cal-period{font:500 19px/1.2 var(--serif);color:var(--txt);min-width:170px}
+.cal-filter{background:var(--panel2);border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:9px 12px;font-size:13px}
+.cal-month{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.cal-wdrow{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+.cal-wdrow span{padding:9px 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut2)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-cell{min-height:104px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:background .15s}
+.cal-cell:nth-child(7n){border-right:0}
+.cal-cell:nth-last-child(-n+7){border-bottom:0}
+.cal-cell:hover{background:rgba(201,180,143,.05)}
+.cal-cell.out{opacity:.38}
+.cal-dnum{font-size:12.5px;color:var(--mut);font-weight:600;flex:none}
+.cal-cell.today .cal-dnum{color:#161006;background:var(--gold);border-radius:999px;width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.cal-chip{border:0;border-left:2px solid var(--cc);background:rgba(255,255,255,.045);color:var(--txt);font-size:11px;padding:3px 6px;border-radius:5px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;flex:none}
+.cal-chip b{color:var(--cc);font-weight:600;margin-right:3px}
+.cal-chip.past{opacity:.5}
+.cal-chip:hover{background:rgba(201,180,143,.12)}
+.cal-more{font-size:10.5px;color:var(--mut2)}
+.cal-time{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);overflow:auto;max-height:72vh}
+.cal-trow{display:flex}
+.cal-thead{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.cal-gutter{flex:none;width:56px;position:relative}
+.cal-tbody .cal-gutter span{position:absolute;right:8px;transform:translateY(-50%);font-size:10.5px;color:var(--mut2)}
+.cal-dhead{flex:1;display:flex;gap:7px;align-items:baseline;padding:10px 12px;cursor:pointer;border-left:1px solid var(--line);min-width:0}
+.cal-dhead .wd{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut2)}
+.cal-dhead .dn{font:500 17px/1 var(--serif)}
+.cal-dhead.today .dn{color:var(--gold)}
+.cal-daycol{flex:1;position:relative;border-left:1px solid var(--line);min-width:0;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 51px,var(--line) 51px,var(--line) 52px)}
+.cal-slot{position:absolute;left:0;right:0;cursor:pointer}
+.cal-slot:hover{background:rgba(201,180,143,.06)}
+.cal-event{position:absolute;border:1px solid var(--line2);border-left:3px solid var(--cc);background:var(--panel2);border-radius:8px;
+  padding:4px 8px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:1px;z-index:2;box-sizing:border-box}
+.cal-event .ce-t{font-size:10.5px;color:var(--cc);font-weight:600;white-space:nowrap}
+.cal-event .ce-topic{font-size:12px;font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-event .ce-who{font-size:10.5px;color:var(--mut2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-event.past{opacity:.5}
+.cal-event:hover{border-color:var(--gold);z-index:3}
+.cal-now{position:absolute;left:0;right:0;height:2px;background:var(--red);z-index:4;pointer-events:none}
+.cal-now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+@media (max-width:760px){
+  .cal-cell{min-height:70px;padding:5px}
+  .cal-chip{font-size:10px}
+  .cal-period{min-width:0;font-size:16px}
+}
+
+/* toast */
+#toastroot{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:#fff;color:#000;font-size:13px;font-weight:600;border-radius:999px;padding:11px 22px;
+  box-shadow:0 12px 34px rgba(0,0,0,.5);animation:tIn .25s cubic-bezier(.2,.8,.2,1)}
+.toast.err{background:var(--red);color:#210a06}
+@keyframes tIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* join card */
+.joincard{background:linear-gradient(135deg,rgba(201,180,143,.1),rgba(201,180,143,.02));border:1px solid rgba(201,180,143,.3);
+  border-radius:var(--r);padding:22px;margin-bottom:28px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.joincard .field{margin:0;flex:1;min-width:200px}
+.joincard .jt{font:500 17px/1.2 var(--serif);margin-bottom:4px}
+.joincard .jd{font-size:12.5px;color:var(--mut)}
+.joincard .jhead{flex-basis:100%}
+
+.notif-banner{display:flex;align-items:center;gap:14px;background:rgba(138,180,232,.08);border:1px solid rgba(138,180,232,.3);
+  border-radius:12px;padding:14px 18px;margin-bottom:24px;flex-wrap:wrap}
+.notif-banner svg{width:19px;height:19px;stroke:var(--blue);stroke-width:1.6;fill:none;flex:none}
+.notif-banner .t{font-size:13px;font-weight:600}
+.notif-banner .d{font-size:12px;color:var(--mut);margin-top:2px}
+.notif-banner .grow{flex:1;min-width:200px}
+
+/* ============ responsive ============ */
+@media (max-width:1100px){
+  .nav-links{display:none}
+}
+@media (max-width:900px){
+  .nav{left:5vw;right:5vw}
+  .wordmark{--fs:min(30vh,17vw)}
+  .linkrow{gap:3.4vw;flex-wrap:wrap;justify-content:center;width:90vw;white-space:normal;top:49vh}
+  .hero-feats{flex-direction:column;gap:8px;align-items:flex-start;left:5vw;transform:none;bottom:2.6vh}
+}
+@media (max-width:760px){
+  .wordmark{--fs:23vw;top:15vh}
+  .linkrow{top:33vh;font-size:11px}
+  .nav{top:2.5vh}
+  .logo-sub{display:none}
+  .frow{grid-template-columns:1fr}
+  .topbar{gap:10px;padding:12px 14px}
+  .userchip .uname{display:none}
+  .rolechip{display:none}
+  .main{padding-top:24px}
+  .pagehead{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0ms !important;transition-duration:.01ms !important}
+  .nav,.wordmark,.linkrow,.hero-feats{opacity:1}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= LANDING ================= -->
+<section id="landing" aria-label="Кафедра — платформа для репетиторов">
+  <nav class="nav" aria-label="Главная навигация">
+    <button class="logo" data-action="go-auth" data-tab="register" aria-label="Кафедра — начать">
+      <span class="logo-tile" aria-hidden="true"></span>
+      <span><span class="logo-name">Кафедра</span><span class="logo-sub" style="display:block">платформа репетиторов</span></span>
+    </button>
+    <div class="nav-links">
+      <button data-action="feature" data-f="courses">Курсы <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button data-action="feature" data-f="schedule">Расписание <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button data-action="feature" data-f="homework">Проверка ДЗ <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button data-action="feature" data-f="notify">Уведомления <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+    </div>
+    <div class="nav-right">
+      <button class="nav-signin" data-action="go-auth" data-tab="login">Войти</button>
+      <button class="pill" data-action="go-auth" data-tab="register">Создать аккаунт</button>
+    </div>
+  </nav>
+
+  <h1 class="wordmark">Кафедра</h1>
+
+  <div class="linkrow" aria-hidden="true">
+    <span>Математика</span><span>Физика</span><span>Английский</span><span>История</span>
+    <span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span>
+  </div>
+
+  <div id="books" aria-hidden="true"></div>
+
+  <div class="hero-feats">
+    <span class="hf"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Своё расписание для каждого ученика</span>
+    <span class="hf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/><path d="M15 16l2 2 4-4"/></svg> Проверка ДЗ с оценкой и комментарием</span>
+    <span class="hf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 004 0"/></svg> Уведомления прямо в браузере</span>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden></div>
+
+<div id="modalroot" role="dialog" aria-modal="true"></div>
+<div id="toastroot" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ================================================================
+   Кафедра — прототип платформы для репетиторов.
+   Данные хранятся в localStorage браузера (демо, без сервера).
+   ================================================================ */
+
+/* ---------- utils ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const dstr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+const fmtDate = s => new Date(s + "T00:00:00").toLocaleDateString("ru-RU", { day:"numeric", month:"long", weekday:"short" });
+const fmtDateShort = s => new Date(s + "T00:00:00").toLocaleDateString("ru-RU", { day:"numeric", month:"short" });
+const fmtDT = s => new Date(s).toLocaleString("ru-RU", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
+const lessonDT = l => new Date(`${l.date}T${l.time}:00`);
+const initials = n => n.trim().split(/\s+/).slice(0,2).map(w => w[0]?.toUpperCase() || "").join("");
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " МБ" : n > 1024 ? Math.round(n / 1024) + " КБ" : n + " Б";
+async function readFiles(input){
+  const out = [];
+  for (const f of [...(input?.files || [])]) {
+    if (f.size > 10 * 1024 * 1024) throw new Error(`Файл «${f.name}» больше 10 МБ`);
+    const data = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1]);
+      r.onerror = () => rej(new Error("Не удалось прочитать файл"));
+      r.readAsDataURL(f);
+    });
+    out.push({ name:f.name, mime:f.type || "application/octet-stream", data });
+  }
+  return out;
+}
+const fileChipHTML = (f, removable) => `<span class="filechip">${I.file}<span class="fname">${esc(f.name)}</span><span>${fmtSize(f.size)}</span>${removable ? `<button data-action="rm-attach" data-id="${f.id}" aria-label="Убрать файл">${I.x}</button>` : ""}</span>`;
+const fileDownHTML = f => `<button class="filechip" data-action="download-file" data-id="${f.id}" data-name="${esc(f.name)}">${I.file}<span class="fname">${esc(f.name)}</span><span>${fmtSize(f.size)}</span></button>`;
+const norm = s => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+let qKey = 0;
+function optRowHTML(k, i){
+  return `<div class="qopt"><input type="radio" name="qc-${k}" value="${i}" aria-label="Правильный вариант"><input class="q-opt" maxlength="300" placeholder="Вариант ответа"><button type="button" class="xbtn" data-action="del-option" aria-label="Удалить вариант">${I.x}</button></div>`;
+}
+function qCardHTML(n){
+  const k = ++qKey;
+  return `<div class="qcard" data-key="${k}">
+    <div class="qrow"><span class="qnum">${n}</span><input class="q-text" maxlength="500" placeholder="Вопрос">
+      <select class="q-type" aria-label="Тип вопроса"><option value="input">Ввод ответа</option><option value="choice">Выбор варианта</option></select>
+      <button type="button" class="xbtn" data-action="del-question" aria-label="Удалить вопрос">${I.x}</button></div>
+    <div class="q-input-block"><input class="q-correct" maxlength="500" placeholder="Правильный ответ (необязательно — для автопроверки)"></div>
+    <div class="q-choice-block" hidden>
+      <div class="q-opts">${optRowHTML(k, 0)}${optRowHTML(k, 1)}</div>
+      <div><button type="button" class="btn btn-ghost btn-sm" data-action="add-option">${I.plus} Вариант</button></div>
+      <div class="hint">Отметьте кружком правильный вариант</div>
+    </div>
+    <div class="qfiles"><div class="fielddrop"><input class="q-files" type="file" multiple aria-label="Файлы к вопросу (до 3)"></div><div class="hint">Файлы к вопросу (до 3, 10 МБ каждый) — например, картинка условия</div></div>
+  </div>`;
+}
+const relTime = ts => {
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return "только что";
+  if (m < 60) return `${m} мин назад`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} ч назад`;
+  return new Date(ts).toLocaleDateString("ru-RU", { day:"numeric", month:"short" });
+};
+
+/* ---------- icons ---------- */
+const I = {
+  bell:'<svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 004 0"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  book:'<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 012-2h13"/></svg>',
+  users:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5.4a3.4 3.4 0 010 6.4M18.5 14.6c2 .8 3 2.6 3 5.4"/></svg>',
+  hw:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+  logout:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',
+  clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  send:'<svg viewBox="0 0 24 24"><path d="M21 3L10.5 13.5M21 3l-7 18-3.5-7.5L3 10z"/></svg>',
+  file:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4"/></svg>',
+  tutor:'<svg viewBox="0 0 24 24"><path d="M12 4L2 9l10 5 10-5zM6 11.5V17c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg>',
+  student:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 20.5c0-4.1 3.4-7 7.5-7s7.5 2.9 7.5 7"/></svg>',
+};
+
+/* ---------- database: сервер + SQLite ---------- */
+const TOK_KEY = "kafedra.token.v1", LEGACY_KEY = "kafedra.db.v1";
+const emptyDB = () => ({ users:[], courses:[], enrollments:[], lessons:[], homeworks:[], submissions:[], notifications:[] });
+let db = emptyDB();
+let currentUser = null;
+let token = localStorage.getItem(TOK_KEY);
+function setToken(t){ token = t; if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); }
+function me(){ return currentUser; }
+async function api(path, body, method){
+  const r = await fetch(path, {
+    method: method || (body ? "POST" : "GET"),
+    headers: Object.assign({ "Content-Type":"application/json" }, token ? { Authorization:"Bearer " + token } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    setToken(null); currentUser = null;
+    if (state.screen === "app") { state.authTab = "login"; go("auth"); }
+    throw new Error(j.error || "Требуется вход");
+  }
+  if (!r.ok) throw new Error(j.error || "Ошибка сервера");
+  return j;
+}
+let knownNotifs = null;
+let assetVer = null;
+async function refresh(){
+  const s = await api("/api/state");
+  if (s.asset) {
+    if (assetVer === null) assetVer = s.asset;
+    else if (s.asset !== assetVer) { location.reload(); return; }
+  }
+  db = s.db; currentUser = s.me;
+  if (knownNotifs === null) knownNotifs = new Set(db.notifications.map(n => n.id));
+  else {
+    const fresh = db.notifications.filter(n => !knownNotifs.has(n.id));
+    fresh.forEach(n => knownNotifs.add(n.id));
+    if ("Notification" in window && Notification.permission === "granted")
+      fresh.forEach(n => { try { new Notification("Кафедра", { body:n.text, tag:"kafedra-" + n.id }); } catch(e){} });
+  }
+  render();
+}
+setInterval(() => { if (state.screen === "app" && token) refresh().catch(() => {}); }, 15000);
+const userById = id => db.users.find(u => u.id === id);
+const courseById = id => db.courses.find(c => c.id === id);
+const enrolled = cid => db.enrollments.filter(e => e.courseId === cid).map(e => userById(e.studentId)).filter(Boolean);
+const myCourses = u => u.role === "tutor"
+  ? db.courses.filter(c => c.tutorId === u.id)
+  : db.enrollments.filter(e => e.studentId === u.id).map(e => courseById(e.courseId)).filter(Boolean);
+const courseLessons = cid => db.lessons.filter(l => l.courseId === cid).sort((a,b) => lessonDT(a) - lessonDT(b));
+const courseHW = cid => db.homeworks.filter(h => h.courseId === cid).sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+const hwSubs = hid => db.submissions.filter(s => s.hwId === hid);
+const subFor = (hid, sid) => db.submissions.find(s => s.hwId === hid && s.studentId === sid);
+const hwTargets = h => h.studentId ? [userById(h.studentId)].filter(Boolean) : enrolled(h.courseId);
+const nextLesson = (cid, sid) => courseLessons(cid).find(l => (!sid || l.studentId === sid) && lessonDT(l) > new Date());
+
+/* ---------- notifications: создаются сервером, push — в refresh() ---------- */
+
+/* ---------- toast / modal ---------- */
+function toast(msg, isErr){
+  const t = document.createElement("div");
+  t.className = "toast" + (isErr ? " err" : "");
+  t.textContent = msg;
+  $("#toastroot").appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; setTimeout(() => t.remove(), 320); }, 2600);
+}
+let modalOnClose = null;
+function openModal(html, wide){
+  const r = $("#modalroot");
+  r.innerHTML = `<div class="modal${wide ? " wide" : ""}">${html}</div>`;
+  r.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeModal(){
+  const r = $("#modalroot");
+  r.classList.remove("open"); r.innerHTML = "";
+  document.body.style.overflow = "";
+  if (modalOnClose) { const f = modalOnClose; modalOnClose = null; f(); }
+}
+$("#modalroot").addEventListener("click", e => { if (e.target === $("#modalroot")) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); state.bellOpen = false; render(); } });
+
+/* ---------- state / router ---------- */
+const state = { screen:"landing", authTab:"login", authRole:"tutor", view:"dash", courseId:null, tab:"students", bellOpen:false, schedFilter:"all",
+  calView:"month", calAnchor:new Date(), calCourse:"all", calStudent:"all" };
+
+function go(screen){
+  state.screen = screen;
+  $("#landing").classList.toggle("gone", screen !== "landing");
+  $("#app").hidden = screen === "landing";
+  document.body.style.overflow = screen === "landing" ? "hidden" : "";
+  render();
+  window.scrollTo(0, 0);
+}
+function render(){
+  if (state.screen === "landing") return;
+  if (state.screen === "auth") { $("#app").innerHTML = authHTML(); return; }
+  const u = me();
+  if (!u) { go("auth"); return; }
+  $("#app").innerHTML = topbarHTML(u) + `<main class="main">${state.view === "course" ? courseHTML(u) : state.view === "calendar" ? calendarHTML(u) : dashHTML(u)}</main>`;
+}
+
+/* ---------- topbar ---------- */
+function topbarHTML(u){
+  const unread = db.notifications.filter(n => n.userId === u.id && !n.read).length;
+  const canNotify = "Notification" in window && Notification.permission === "default";
+  return `<header class="topbar">
+    <button class="logo" data-action="dash" aria-label="На главную">
+      <span class="logo-tile" aria-hidden="true"></span>
+      <span><span class="logo-name">Кафедра</span></span>
+    </button>
+    <span class="rolechip">${u.role === "tutor" ? "репетитор" : "ученик"}</span>
+    <button class="btn ${state.view === "calendar" ? "btn-gold" : "btn-ghost"} btn-sm" data-action="calendar">${I.cal} Календарь</button>
+    <span class="spacer"></span>
+    ${canNotify ? `<button class="btn btn-ghost btn-sm" data-action="enable-notifs">${I.bell}<span class="uname">Включить уведомления</span></button>` : ""}
+    <div class="bellwrap">
+      <button class="iconbtn" data-action="bell" aria-label="Уведомления">${I.bell}${unread ? `<span class="badge-dot">${unread}</span>` : ""}</button>
+      ${state.bellOpen ? bellHTML(u) : ""}
+    </div>
+    <div class="userchip"><span class="avatar">${esc(initials(u.name))}</span><span class="uname">${esc(u.name)}</span></div>
+    <button class="iconbtn" data-action="logout" aria-label="Выйти">${I.logout}</button>
+  </header>`;
+}
+function bellHTML(u){
+  const list = db.notifications.filter(n => n.userId === u.id).slice(0, 30);
+  return `<div class="bellpanel">
+    <div class="bellhead"><span class="t">Уведомления</span>${list.some(n => !n.read) ? `<button data-action="read-all">Прочитать все</button>` : ""}</div>
+    ${list.length ? list.map(n => `<div class="notif${n.read ? " read" : ""}" data-action="notif" data-id="${n.id}" role="button" tabindex="0">
+      <span class="dot"></span><div><div class="nt">${esc(n.text)}</div><div class="nd">${relTime(n.createdAt)}</div></div></div>`).join("")
+    : `<div class="bellempty">Пока тихо. Здесь появятся новости о курсах, занятиях и ДЗ.</div>`}
+  </div>`;
+}
+
+/* ---------- auth ---------- */
+function authHTML(){
+  const t = state.authTab;
+  return `<div class="authwrap"><div class="authcard">
+    <div class="logo"><span class="logo-tile"></span><span><span class="logo-name">Кафедра</span><span class="logo-sub" style="display:block">платформа репетиторов</span></span></div>
+    <h1>${t === "login" ? "С возвращением" : "Создайте аккаунт"}</h1>
+    <p class="sub">${t === "login" ? "Войдите, чтобы продолжить занятия." : "Репетитор — создавайте курсы и ведите учеников. Ученик — занимайтесь и сдавайте ДЗ."}</p>
+    <div class="authtabs">
+      <button class="${t === "login" ? "on" : ""}" data-action="auth-tab" data-tab="login">Вход</button>
+      <button class="${t === "register" ? "on" : ""}" data-action="auth-tab" data-tab="register">Регистрация</button>
+    </div>
+    ${t === "register" ? `<div class="roles">
+      <button class="roleopt${state.authRole === "tutor" ? " on" : ""}" data-action="auth-role" data-role="tutor">${I.tutor}<div class="t">Репетитор</div><div class="d">курсы, расписание, проверка ДЗ</div></button>
+      <button class="roleopt${state.authRole === "student" ? " on" : ""}" data-action="auth-role" data-role="student">${I.student}<div class="t">Ученик</div><div class="d">занятия и домашние задания</div></button>
+    </div>` : ""}
+    <form data-form="${t}">
+      ${t === "register" ? `<div class="field"><label for="f-name">Имя и фамилия</label><input id="f-name" name="name" required maxlength="60" placeholder="Анна Соколова" autocomplete="name"></div>` : ""}
+      <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" required placeholder="you@example.com" autocomplete="email"></div>
+      <div class="field"><label for="f-pass">Пароль</label><input id="f-pass" name="pass" type="password" required minlength="6" placeholder="Минимум 6 символов" autocomplete="${t === "login" ? "current-password" : "new-password"}"></div>
+      <div class="formerr" id="auth-err"></div>
+      <button class="btn btn-gold" style="width:100%" type="submit">${t === "login" ? "Войти" : "Зарегистрироваться"}</button>
+    </form>
+    <div class="demo-row">
+      <button class="btn btn-ghost btn-sm" data-action="demo" data-role="tutor">Демо: репетитор</button>
+      <button class="btn btn-ghost btn-sm" data-action="demo" data-role="student">Демо: ученик</button>
+    </div>
+    <button class="auth-back" data-action="go-landing">← Вернуться на главную</button>
+  </div></div>`;
+}
+function authError(msg){ const e = $("#auth-err"); if (e) e.textContent = msg; }
+
+/* ---------- dashboard ---------- */
+function dashHTML(u){
+  return u.role === "tutor" ? tutorDashHTML(u) : studentDashHTML(u);
+}
+function tutorDashHTML(u){
+  const courses = myCourses(u);
+  const students = new Set(db.enrollments.filter(e => courses.some(c => c.id === e.courseId)).map(e => e.studentId)).size;
+  const pending = db.submissions.filter(s => s.grade == null && courses.some(c => c.id === db.homeworks.find(h => h.id === s.hwId)?.courseId)).length;
+  return `<div class="pagehead">
+      <div><h1 class="serif">Ваши курсы</h1><p class="sub">Создавайте курсы, подключайте учеников по коду, назначайте занятия и проверяйте домашние задания.</p></div>
+      <button class="btn btn-gold" data-action="new-course">${I.plus} Создать курс</button>
+    </div>
+    ${notifBannerHTML()}
+    <div class="stats">
+      <div class="stat"><div class="n">${courses.length}</div><div class="l">${plural(courses.length, "курс", "курса", "курсов")}</div></div>
+      <div class="stat"><div class="n">${students}</div><div class="l">${plural(students, "ученик", "ученика", "учеников")}</div></div>
+      <div class="stat"><div class="n">${pending}</div><div class="l">ДЗ на проверке</div></div>
+    </div>
+    ${courses.length ? `<div class="grid">${courses.map(courseCardHTML).join("")}
+      <button class="card card-new" data-action="new-course">${I.plus}<span>Новый курс</span></button></div>`
+    : `<div class="empty">${I.book}<div class="t">Пока нет курсов</div><div class="d">Создайте первый курс — ученики смогут подключиться к нему по коду приглашения.</div>
+       <div style="margin-top:18px"><button class="btn btn-gold" data-action="new-course">${I.plus} Создать курс</button></div></div>`}`;
+}
+function courseCardHTML(c){
+  const studs = enrolled(c.id).length;
+  const hw = courseHW(c.id).length;
+  const nl = nextLesson(c.id);
+  const col = subjectColor(c.subject);
+  return `<button class="card" data-action="open-course" data-id="${c.id}">
+    <span class="bar" style="background:${col}"></span>
+    <span class="subject-tag">${esc(c.subject)}</span>
+    <h3>${esc(c.title)}</h3>
+    <div class="meta"><span><b>${studs}</b> ${plural(studs, "ученик", "ученика", "учеников")}</span><span><b>${hw}</b> ДЗ</span></div>
+    <div class="meta">${nl ? `<span>${I.clock ? "" : ""}Ближайшее: <b>${fmtDateShort(nl.date)}, ${nl.time}</b></span>` : `<span style="color:var(--mut2)">Занятия не назначены</span>`}</div>
+  </button>`;
+}
+function studentDashHTML(u){
+  const courses = myCourses(u);
+  const pendingHW = db.homeworks.filter(h => courses.some(c => c.id === h.courseId) && hwTargets(h).some(t => t.id === u.id) && !subFor(h.id, u.id)).length;
+  return `<div class="pagehead">
+      <div><h1 class="serif">Мои курсы</h1><p class="sub">Подключайтесь к курсам репетитора по коду, следите за расписанием и сдавайте домашние задания.</p></div>
+    </div>
+    ${notifBannerHTML()}
+    <div class="joincard">
+      <div class="jhead"><div class="jt">Подключиться к курсу</div><div class="jd">Попросите у репетитора код приглашения — он есть на странице курса.</div></div>
+      <form data-form="join" style="display:flex;gap:12px;flex:1;align-items:flex-end;flex-wrap:wrap">
+        <div class="field"><label for="join-code">Код курса</label><input id="join-code" name="code" required maxlength="8" placeholder="Например, MATH24" style="text-transform:uppercase;letter-spacing:.15em"></div>
+        <button class="btn btn-gold" type="submit" style="margin-bottom:0">Подключиться</button>
+      </form>
+    </div>
+    ${pendingHW ? `<div class="stats"><div class="stat"><div class="n">${pendingHW}</div><div class="l">ДЗ ждут ответа</div></div><div class="stat"><div class="n">${courses.length}</div><div class="l">${plural(courses.length, "курс", "курса", "курсов")}</div></div></div>` : ""}
+    ${courses.length ? `<div class="grid">${courses.map(c => studentCourseCardHTML(c, u)).join("")}</div>`
+    : `<div class="empty">${I.users}<div class="t">Вы пока не подключены к курсам</div><div class="d">Введите код приглашения выше — и курс появится здесь вместе с расписанием и заданиями.</div></div>`}`;
+}
+function studentCourseCardHTML(c, u){
+  const tutor = userById(c.tutorId);
+  const nl = nextLesson(c.id, u.id);
+  const hws = courseHW(c.id).filter(h => hwTargets(h).some(t => t.id === u.id));
+  const todo = hws.filter(h => !subFor(h.id, u.id)).length;
+  const col = subjectColor(c.subject);
+  return `<button class="card" data-action="open-course" data-id="${c.id}">
+    <span class="bar" style="background:${col}"></span>
+    <span class="subject-tag">${esc(c.subject)}</span>
+    <h3>${esc(c.title)}</h3>
+    <div class="meta"><span>Репетитор: <b>${esc(tutor?.name || "—")}</b></span></div>
+    <div class="meta">${nl ? `<span>Ближайшее: <b>${fmtDateShort(nl.date)}, ${nl.time}</b></span>` : `<span style="color:var(--mut2)">Занятия не назначены</span>`}
+    ${todo ? `<span style="color:var(--amber)">ДЗ к сдаче: <b>${todo}</b></span>` : ""}</div>
+  </button>`;
+}
+function notifBannerHTML(){
+  if (!("Notification" in window) || Notification.permission !== "default") return "";
+  return `<div class="notif-banner">${I.bell}
+    <div class="grow"><div class="t">Уведомления в браузере выключены</div><div class="d">Разрешите уведомления, чтобы узнавать о новых ДЗ, оценках и занятиях, даже когда вкладка в фоне.</div></div>
+    <button class="btn btn-ghost btn-sm" data-action="enable-notifs">Включить</button>
+  </div>`;
+}
+function plural(n, a, b, c){ const m = n % 100; if (m >= 11 && m <= 14) return c; const k = n % 10; return k === 1 ? a : (k >= 2 && k <= 4 ? b : c); }
+
+/* ---------- course view ---------- */
+function courseHTML(u){
+  const c = courseById(state.courseId);
+  if (!c) { state.view = "dash"; return dashHTML(u); }
+  const isTutor = u.role === "tutor" && c.tutorId === u.id;
+  if (!isTutor && !db.enrollments.some(e => e.courseId === c.id && e.studentId === u.id)) { state.view = "dash"; return dashHTML(u); }
+  const tabs = isTutor ? [["students","Ученики"],["schedule","Расписание"],["hw","Домашние задания"]] : [["schedule","Расписание"],["hw","Домашние задания"]];
+  if (!tabs.some(t => t[0] === state.tab)) state.tab = tabs[0][0];
+  const col = subjectColor(c.subject);
+  return `<button class="backlink" data-action="dash">${I.back} Все курсы</button>
+    <div class="pagehead">
+      <div>
+        <span class="subject-tag" style="border-color:${col}55;color:${col}">${esc(c.subject)}</span>
+        <h1 class="serif" style="margin-top:10px">${esc(c.title)}</h1>
+        ${c.desc ? `<p class="sub">${esc(c.desc)}</p>` : ""}
+        ${isTutor ? "" : `<p class="sub">Репетитор: ${esc(userById(c.tutorId)?.name || "—")}</p>`}
+      </div>
+      ${isTutor ? `<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <span class="hint">Код приглашения для учеников</span>
+        <span class="codepill">${esc(c.code)}<button data-action="copy-code" data-code="${esc(c.code)}" aria-label="Скопировать код">${I.copy}</button></span>
+      </div>` : ""}
+    </div>
+    <div class="tabs">${tabs.map(t => `<button class="${state.tab === t[0] ? "on" : ""}" data-action="tab" data-tab="${t[0]}">${t[1]}</button>`).join("")}</div>
+    ${state.tab === "students" ? studentsTabHTML(c) : state.tab === "schedule" ? scheduleTabHTML(c, u, isTutor) : hwTabHTML(c, u, isTutor)}`;
+}
+
+/* students tab (tutor) */
+function studentsTabHTML(c){
+  const studs = enrolled(c.id);
+  return `<div class="pagehead" style="margin-bottom:18px">
+      <p class="sub" style="margin:0">Отправьте ученику код <b style="color:var(--gold);letter-spacing:.12em">${esc(c.code)}</b> — он введёт его в своём кабинете и подключится к курсу.</p>
+    </div>
+    ${studs.length ? studs.map(s => {
+      const nl = nextLesson(c.id, s.id);
+      const en = db.enrollments.find(e => e.courseId === c.id && e.studentId === s.id);
+      return `<div class="row">
+        <span class="avatar">${esc(initials(s.name))}</span>
+        <div class="grow"><div class="t">${esc(s.name)}</div><div class="d">${esc(s.email)} · с нами с ${fmtDateShort(dstr(new Date(en.joinedAt)))}${nl ? ` · ближайшее занятие: ${fmtDateShort(nl.date)}, ${nl.time}` : ""}</div></div>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" data-action="new-lesson" data-student="${s.id}">${I.cal} Назначить занятие</button>
+          <button class="btn btn-danger btn-sm" data-action="remove-student" data-id="${s.id}">Отключить</button>
+        </div>
+      </div>`;
+    }).join("") : `<div class="empty">${I.users}<div class="t">Учеников пока нет</div><div class="d">Поделитесь кодом приглашения. Как только ученик подключится, он появится здесь — и вы сможете назначать ему занятия.</div></div>`}`;
+}
+
+/* schedule tab */
+function scheduleTabHTML(c, u, isTutor){
+  const studs = enrolled(c.id);
+  let lessons = courseLessons(c.id);
+  if (!isTutor) lessons = lessons.filter(l => l.studentId === u.id);
+  else if (state.schedFilter !== "all") lessons = lessons.filter(l => l.studentId === state.schedFilter);
+  const upcoming = lessons.filter(l => lessonDT(l) >= new Date());
+  const past = lessons.filter(l => lessonDT(l) < new Date()).reverse().slice(0, 8);
+  const byDay = list => {
+    const days = {};
+    list.forEach(l => (days[l.date] = days[l.date] || []).push(l));
+    return Object.keys(days).sort().map(d => `<div class="daylabel">${fmtDate(d)}</div>${days[d].map(l => lessonRowHTML(c, l, isTutor)).join("")}`).join("");
+  };
+  return `<div class="pagehead" style="margin-bottom:18px">
+      <p class="sub" style="margin:0">${isTutor ? "Назначайте занятия каждому ученику на любые даты и время — расписание полностью индивидуальное." : "Здесь только ваши занятия. Репетитор назначает их индивидуально."}</p>
+      ${isTutor ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <select id="sched-filter" aria-label="Фильтр по ученику" style="background:var(--panel2);border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:9px 12px;font-size:13px">
+          <option value="all"${state.schedFilter === "all" ? " selected" : ""}>Все ученики</option>
+          ${studs.map(s => `<option value="${s.id}"${state.schedFilter === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}
+        </select>
+        <button class="btn btn-gold btn-sm" data-action="new-lesson">${I.plus} Назначить занятие</button>
+      </div>` : ""}
+    </div>
+    ${upcoming.length ? byDay(upcoming) : `<div class="empty">${I.cal}<div class="t">Предстоящих занятий нет</div><div class="d">${isTutor ? "Назначьте занятие — выберите ученика, дату, время и тему." : "Репетитор ещё не назначил вам занятия."}</div></div>`}
+    ${past.length ? `<div class="daylabel" style="color:var(--mut2)">Прошедшие</div>${past.map(l => lessonRowHTML(c, l, isTutor, true)).join("")}` : ""}`;
+}
+function lessonRowHTML(c, l, isTutor, past){
+  const s = userById(l.studentId);
+  return `<div class="row" style="${past ? "opacity:.55" : ""}">
+    <span class="timechip">${l.time}</span>
+    <div class="grow"><div class="t">${esc(l.topic)}</div><div class="d">${esc(s?.name || "Ученик")} · ${l.duration} мин</div></div>
+    ${isTutor ? `<div class="actions">
+      <button class="btn btn-ghost btn-sm" data-action="edit-lesson" data-id="${l.id}">${I.cal} Изменить</button>
+      ${!past ? `<button class="btn btn-danger btn-sm" data-action="del-lesson" data-id="${l.id}">${I.trash}</button>` : ""}
+    </div>` : ""}
+  </div>`;
+}
+
+/* ---------- calendar ---------- */
+const WD = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+function calLessons(u){
+  let ls = db.lessons.filter(l => {
+    const c = courseById(l.courseId);
+    return c && (u.role === "tutor" ? c.tutorId === u.id : l.studentId === u.id);
+  });
+  if (state.calCourse !== "all") ls = ls.filter(l => l.courseId === state.calCourse);
+  if (u.role === "tutor" && state.calStudent !== "all") ls = ls.filter(l => l.studentId === state.calStudent);
+  return ls;
+}
+function calShift(dir){
+  const d = new Date(state.calAnchor);
+  if (state.calView === "month") { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+  else d.setDate(d.getDate() + dir * (state.calView === "week" ? 7 : state.calView === "3day" ? 3 : 1));
+  state.calAnchor = d;
+}
+function calDays(){
+  const a = new Date(state.calAnchor); a.setHours(0,0,0,0);
+  if (state.calView === "day") return [a];
+  const n = state.calView === "week" ? 7 : 3;
+  const start = new Date(a);
+  if (state.calView === "week") start.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+  return Array.from({ length:n }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+}
+function calPeriodLabel(){
+  const a = state.calAnchor;
+  if (state.calView === "month") {
+    const s = a.toLocaleDateString("ru-RU", { month:"long", year:"numeric" });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  const days = calDays();
+  if (state.calView === "day") return fmtDate(dstr(a));
+  return `${fmtDateShort(dstr(days[0]))} — ${fmtDateShort(dstr(days[days.length - 1]))}`;
+}
+function calChipHTML(l){
+  const col = subjectColor(courseById(l.courseId)?.subject);
+  return `<button class="cal-chip${lessonDT(l) < new Date() ? " past" : ""}" style="--cc:${col}" data-action="open-lesson" data-id="${l.id}"><b>${l.time}</b>${esc(l.topic)}</button>`;
+}
+function calMonthHTML(ls){
+  const a = state.calAnchor;
+  const start = new Date(a.getFullYear(), a.getMonth(), 1);
+  start.setDate(1 - ((start.getDay() + 6) % 7));
+  const today = dstr(new Date());
+  let cells = "";
+  for (let i = 0; i < 42; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const ds = dstr(d);
+    const day = ls.filter(l => l.date === ds).sort((x, y) => x.time.localeCompare(y.time));
+    cells += `<div class="cal-cell${d.getMonth() !== a.getMonth() ? " out" : ""}${ds === today ? " today" : ""}" data-action="cal-cell" data-date="${ds}">
+      <span class="cal-dnum">${d.getDate()}</span>
+      ${day.slice(0, 3).map(calChipHTML).join("")}
+      ${day.length > 3 ? `<span class="cal-more">ещё ${day.length - 3}</span>` : ""}
+    </div>`;
+  }
+  return `<div class="cal-month"><div class="cal-wdrow">${WD.map(w => `<span>${w}</span>`).join("")}</div><div class="cal-grid">${cells}</div></div>`;
+}
+function calTimeHTML(u, ls, days){
+  let h0 = 7, h1 = 23;
+  ls.forEach(l => {
+    const [hh, mm] = l.time.split(":").map(Number);
+    h0 = Math.min(h0, hh);
+    h1 = Math.max(h1, Math.ceil((hh * 60 + mm + l.duration) / 60));
+  });
+  h1 = Math.min(24, h1);
+  const hours = Array.from({ length:h1 - h0 }, (_, i) => h0 + i);
+  const H = 52, today = dstr(new Date()), now = new Date();
+  const head = `<div class="cal-trow cal-thead"><span class="cal-gutter"></span>${days.map(d => {
+    const ds = dstr(d);
+    return `<div class="cal-dhead${ds === today ? " today" : ""}" data-action="cal-cell" data-date="${ds}"><span class="wd">${WD[(d.getDay() + 6) % 7]}</span><span class="dn">${d.getDate()}</span></div>`;
+  }).join("")}</div>`;
+  const gutter = `<div class="cal-gutter">${hours.map(h => `<span style="top:${(h - h0) * H}px">${pad(h)}:00</span>`).join("")}</div>`;
+  const cols = days.map(d => {
+    const ds = dstr(d);
+    const day = ls.filter(l => l.date === ds).sort((a, b) => lessonDT(a) - lessonDT(b));
+    const lanes = [];
+    const placed = day.map(l => {
+      const st = lessonDT(l).getTime(), en = st + l.duration * 60000;
+      let li = lanes.findIndex(end => end <= st);
+      if (li === -1) { li = lanes.length; lanes.push(en); } else lanes[li] = en;
+      return { l, li };
+    });
+    const n = Math.max(1, lanes.length);
+    const slots = u.role === "tutor" ? hours.map(h => `<div class="cal-slot" style="top:${(h - h0) * H}px;height:${H}px" data-action="cal-slot" data-date="${ds}" data-time="${pad(h)}:00"></div>`).join("") : "";
+    const evs = placed.map(({ l, li }) => {
+      const [hh, mm] = l.time.split(":").map(Number);
+      const top = ((hh * 60 + mm) - h0 * 60) / 60 * H;
+      const height = Math.max(26, l.duration / 60 * H - 3);
+      const col = subjectColor(courseById(l.courseId)?.subject);
+      const s = userById(l.studentId);
+      return `<button class="cal-event${lessonDT(l) < now ? " past" : ""}" style="--cc:${col};top:${top}px;height:${height}px;left:calc(${li * 100 / n}% + 2px);width:calc(${100 / n}% - 6px)" data-action="open-lesson" data-id="${l.id}">
+        <span class="ce-t">${l.time} · ${l.duration} мин</span><span class="ce-topic">${esc(l.topic)}</span><span class="ce-who">${esc(s?.name || "")}</span></button>`;
+    }).join("");
+    const nowline = ds === today && now.getHours() >= h0 && now.getHours() < h1
+      ? `<div class="cal-now" style="top:${((now.getHours() * 60 + now.getMinutes()) - h0 * 60) / 60 * H}px"></div>` : "";
+    return `<div class="cal-daycol" style="height:${(h1 - h0) * H}px">${slots}${evs}${nowline}</div>`;
+  }).join("");
+  return `<div class="cal-time">${head}<div class="cal-trow cal-tbody">${gutter}${cols}</div></div>`;
+}
+function calendarHTML(u){
+  const courses = myCourses(u);
+  if (state.calCourse !== "all" && !courses.some(c => c.id === state.calCourse)) state.calCourse = "all";
+  const studs = u.role === "tutor"
+    ? [...new Map(courses.filter(c => state.calCourse === "all" || c.id === state.calCourse).flatMap(c => enrolled(c.id)).map(s => [s.id, s])).values()]
+    : [];
+  if (state.calStudent !== "all" && !studs.some(s => s.id === state.calStudent)) state.calStudent = "all";
+  const ls = calLessons(u);
+  const views = [["month","Месяц"],["week","Неделя"],["3day","3 дня"],["day","День"]];
+  const body = state.calView === "month" ? calMonthHTML(ls) : calTimeHTML(u, ls, calDays());
+  return `<div class="pagehead">
+      <div><h1 class="pagetitle">Календарь</h1><p class="sub">${u.role === "tutor" ? "Все занятия ваших курсов. Кликните по свободному часу, чтобы назначить занятие." : "Ваши занятия во всех курсах."}</p></div>
+      ${u.role === "tutor" ? `<button class="btn btn-gold btn-sm" data-action="cal-slot">${I.plus} Назначить занятие</button>` : ""}
+    </div>
+    <div class="cal-controls">
+      <div class="cal-seg">${views.map(([v, t]) => `<button class="${state.calView === v ? "on" : ""}" data-action="cal-view" data-v="${v}">${t}</button>`).join("")}</div>
+      <div class="cal-nav">
+        <button class="iconbtn" data-action="cal-prev" aria-label="Назад">${I.back}</button>
+        <button class="btn btn-ghost btn-sm" data-action="cal-today">Сегодня</button>
+        <button class="iconbtn" data-action="cal-next" aria-label="Вперёд" style="transform:scaleX(-1)">${I.back}</button>
+      </div>
+      <span class="cal-period">${calPeriodLabel()}</span>
+      <span class="spacer"></span>
+      <select id="cal-course" class="cal-filter" aria-label="Фильтр по курсу">
+        <option value="all"${state.calCourse === "all" ? " selected" : ""}>Все курсы</option>
+        ${courses.map(c => `<option value="${c.id}"${state.calCourse === c.id ? " selected" : ""}>${esc(c.title)}</option>`).join("")}
+      </select>
+      ${u.role === "tutor" ? `<select id="cal-student" class="cal-filter" aria-label="Фильтр по ученику">
+        <option value="all"${state.calStudent === "all" ? " selected" : ""}>Все ученики</option>
+        ${studs.map(s => `<option value="${s.id}"${state.calStudent === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}
+      </select>` : ""}
+    </div>
+    ${body}`;
+}
+function lessonChain(l){
+  return l.seriesId ? db.lessons.filter(x => x.seriesId === l.seriesId).sort((a, b) => a.seriesIdx - b.seriesIdx) : [];
+}
+function lessonModal(l){
+  const c = courseById(l.courseId), s = userById(l.studentId);
+  const isTutor = me()?.role === "tutor";
+  const past = lessonDT(l) < new Date();
+  const chain = lessonChain(l);
+  openModal(`${modalHead(esc(l.topic), `${esc(c?.title || "")} · ${fmtDate(l.date)}`)}
+    <div class="subcard">
+      <div class="who"><span class="timechip">${l.time}</span><span class="t">${l.duration} минут</span>
+        ${past ? `<span class="status st-none">прошло</span>` : `<span class="status st-done">запланировано</span>`}
+        ${chain.length ? `<span class="status st-wait">серия: ${l.seriesIdx + 1} из ${chain.length}</span>` : ""}</div>
+      <div class="gmeta" style="margin-top:8px">${esc(c?.subject || "")} · ученик: ${esc(s?.name || "—")}</div>
+    </div>
+    <div class="modal-actions">
+      ${isTutor ? `<button class="btn btn-ghost" data-action="edit-lesson" data-id="${l.id}">${I.cal} Изменить</button>` : ""}
+      ${isTutor && !past ? `<button class="btn btn-danger" data-action="del-lesson" data-id="${l.id}">${I.trash} Отменить занятие</button>` : ""}
+      <button class="btn btn-ghost" data-action="close-modal">Закрыть</button>
+    </div>`);
+}
+function editLessonModal(l){
+  const tail = lessonChain(l).filter(x => x.seriesIdx >= l.seriesIdx);
+  const durs = [45, 60, 90, 120];
+  if (!durs.includes(l.duration)) durs.push(l.duration);
+  openModal(`${modalHead("Изменить занятие", esc(l.topic))}
+    <form data-form="lesson-edit">
+      <input type="hidden" name="id" value="${l.id}">
+      <div class="frow">
+        <div class="field"><label for="le-date">Дата</label><input id="le-date" name="date" type="date" required value="${l.date}"></div>
+        <div class="field"><label for="le-time">Время</label><input id="le-time" name="time" type="time" required value="${l.time}"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label for="le-dur">Длительность</label><select id="le-dur" name="duration">${durs.map(d => `<option value="${d}"${d === l.duration ? " selected" : ""}>${d} минут</option>`).join("")}</select></div>
+        <div class="field"><label for="le-topic">Тема занятия</label><input id="le-topic" name="topic" required maxlength="100" value="${esc(l.topic)}"></div>
+      </div>
+      ${tail.length > 1 ? `<div class="field"><label for="le-scope">Применить изменения к</label>
+        <select id="le-scope" name="scope"><option value="one">Только этому занятию</option><option value="chain">Всей цепочке с этого занятия (${tail.length} шт.)</option></select>
+        <div class="hint">При переносе даты/времени остальные занятия цепочки сдвинутся на столько же; тема и длительность применятся ко всем выбранным.</div></div>` : ""}
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-gold" type="submit">${I.check} Сохранить</button></div>
+    </form>`);
+}
+
+/* homework tab */
+function hwTabHTML(c, u, isTutor){
+  const hws = courseHW(c.id).filter(h => isTutor || hwTargets(h).some(t => t.id === u.id));
+  return `<div class="pagehead" style="margin-bottom:18px">
+      <p class="sub" style="margin:0">${isTutor ? "Выдайте задание всему курсу или конкретному ученику. Ответы приходят сюда — ставьте оценку и комментарий." : "Сдавайте задания до дедлайна. Оценка и комментарий репетитора появятся здесь."}</p>
+      ${isTutor ? `<button class="btn btn-gold btn-sm" data-action="new-hw">${I.plus} Выдать ДЗ</button>` : ""}
+    </div>
+    ${hws.length ? hws.map(h => isTutor ? hwRowTutorHTML(h) : hwRowStudentHTML(h, u)).join("")
+    : `<div class="empty">${I.hw}<div class="t">Заданий пока нет</div><div class="d">${isTutor ? "Выдайте первое домашнее задание — ученики получат уведомление." : "Репетитор ещё не выдал заданий."}</div></div>`}`;
+}
+/* ---------- история попыток ответа ---------- */
+const histOpen = new Set();
+function versionsOf(sub){
+  return sub.versions?.length ? sub.versions
+    : [{ idx:1, text:sub.text, createdAt:sub.submittedAt, grade:sub.grade, comment:sub.comment, files:(sub.files || []).map(f => f.name) }];
+}
+function versionBlockHTML(h, v, isLast){
+  let body;
+  if (h.kind === "test") {
+    let ans = {}; try { ans = JSON.parse(v.text); } catch(e){}
+    body = h.questions.map((q, i) => `<div class="qa"><div class="qt">${i + 1}. ${esc(q.text)}</div><div class="qv${ans[q.id] ? "" : " empty"}">${esc(ans[q.id] || "нет ответа")}</div></div>`).join("");
+  } else body = `<div class="answer">${esc(v.text)}</div>`;
+  const badge = v.grade != null ? `<span class="gradechip">${v.grade} / 5</span>`
+    : isLast ? `<span class="status st-wait">на проверке</span>` : `<span class="status st-none">заменена</span>`;
+  return `<div class="subcard" style="background:rgba(0,0,0,.25)">
+    <div class="who"><span class="t">Попытка ${v.idx}</span>${badge}<span class="gmeta" style="margin-left:auto">${fmtDT(v.createdAt)}</span></div>
+    ${v.comment ? `<div class="commentbox" style="margin-bottom:10px">${esc(v.comment)}</div>` : ""}
+    ${body}
+    ${v.files?.length ? `<div class="gmeta" style="margin-top:8px">Файлы: ${v.files.map(esc).join(", ")}</div>` : ""}
+  </div>`;
+}
+function historyBlockHTML(h, sub){
+  const vers = versionsOf(sub);
+  if (vers.length < 2) return "";
+  const open = histOpen.has(sub.id);
+  return `<div style="margin-top:12px">
+    <button class="btn btn-ghost btn-sm" data-action="toggle-history" data-id="${sub.id}">${I.clock} История ответов (${vers.length})</button>
+    ${open ? `<div style="margin-top:10px">${vers.map((v, i) => versionBlockHTML(h, v, i === vers.length - 1)).join("")}</div>` : ""}
+  </div>`;
+}
+function hwStatus(h, sid){
+  const sub = subFor(h.id, sid);
+  if (sub && sub.grade != null) return { cls:"st-done", txt:`Оценено: ${sub.grade}` };
+  if (sub) return { cls:"st-wait", txt: sub.edits > 0 ? "На проверке · изменён" : "На проверке" };
+  if (new Date(h.due) < new Date()) return { cls:"st-late", txt:"Просрочено" };
+  return { cls:"st-none", txt:"Не сдано" };
+}
+function canEditHW(h, sub){
+  if (!sub) return true;
+  if (h.allowEdit === "never") return false;
+  if (sub.grade == null) return true;
+  return h.allowEdit === "always";
+}
+function hwRowTutorHTML(h){
+  const targets = hwTargets(h);
+  const subs = hwSubs(h.id);
+  const graded = subs.filter(s => s.grade != null).length;
+  const late = new Date(h.due) < new Date();
+  return `<div class="row">
+    <div class="grow"><div class="t">${esc(h.title)}</div>
+      <div class="d">${h.kind === "test" ? `Тест (${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}) · ` : ""}${h.studentId ? `Индивидуально: ${esc(userById(h.studentId)?.name || "")}` : "Весь курс"} · дедлайн ${fmtDT(h.due)}${late ? ' <span style="color:var(--red)">· истёк</span>' : ""} · сдано ${subs.length}/${targets.length}, проверено ${graded}${subs.some(s => s.edits > 0) ? ' · <span style="color:var(--amber)">есть изменённые ответы</span>' : ""}</div></div>
+    <div class="actions"><button class="btn btn-ghost btn-sm" data-action="open-hw" data-id="${h.id}">${I.hw} Открыть${subs.length > graded ? ` (${subs.length - graded})` : ""}</button></div>
+  </div>`;
+}
+function hwRowStudentHTML(h, u){
+  const st = hwStatus(h, u.id);
+  const sub = subFor(h.id, u.id);
+  return `<div class="row">
+    <div class="grow"><div class="t">${esc(h.title)}</div>
+      <div class="d">${h.kind === "test" ? "Тест · " : ""}Дедлайн ${fmtDT(h.due)}${sub?.files?.length ? ` · файлов: ${sub.files.length}` : ""}${sub?.grade != null && sub.comment ? ` · комментарий: «${esc(sub.comment)}»` : ""}</div></div>
+    <span class="status ${st.cls}">${st.txt}</span>
+    <div class="actions">${canEditHW(h, sub) ? `<button class="btn ${sub ? "btn-ghost" : "btn-gold"} btn-sm" data-action="submit-hw" data-id="${h.id}">${I.send} ${sub ? "Изменить ответ" : "Сдать"}</button>` : ""}</div>
+  </div>`;
+}
+
+/* ---------- modals: forms ---------- */
+const SUBJECTS = ["Математика","Физика","Химия","Биология","Английский язык","Русский язык","Литература","История","Обществознание","География","Информатика","Экономика","Подготовка к школе","Другое"];
+function subjectColor(s){
+  const map = {"Математика":"#8ab4e8","Физика":"#b8acd3","Химия":"#5fd3c4","Биология":"#5fd39a","Английский язык":"#e88a7d","Русский язык":"#e8c268","Литература":"#c9b48f","История":"#d3a06b","Обществознание":"#8fd0e8","География":"#a3c98a","Информатика":"#9aa8e8","Экономика":"#e8b48a","Подготовка к школе":"#e8a3c0","Другое":"#b8a58a"};
+  return map[s] || "#b8a58a";
+}
+function modalHead(title, sub){
+  return `<div class="modal-head"><div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}</div><button class="xbtn" data-action="close-modal" aria-label="Закрыть">${I.x}</button></div>`;
+}
+function newCourseModal(){
+  openModal(`${modalHead("Новый курс", "Ученики подключатся к нему по коду приглашения.")}
+    <form data-form="course">
+      <div class="field"><label for="c-title">Название курса</label><input id="c-title" name="title" required maxlength="80" placeholder="Математика ЕГЭ · профиль"></div>
+      <div class="field"><label for="c-subject">Предмет</label><select id="c-subject" name="subject">${SUBJECTS.map(s => `<option>${s}</option>`).join("")}</select></div>
+      <div class="field"><label for="c-desc">Описание</label><textarea id="c-desc" name="desc" maxlength="400" placeholder="Для кого курс, формат занятий, цели"></textarea></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-gold" type="submit">Создать курс</button></div>
+    </form>`);
+}
+const WD_FULL = ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
+function wdRowHTML(i, on, tm){
+  return `<label class="wdrow${on ? " on" : ""}"><input type="checkbox" class="wd-check" data-wd="${i}"${on ? " checked" : ""}><span>${WD_FULL[i]}</span><input type="time" class="wd-time" value="${tm}"${on ? "" : " disabled"}></label>`;
+}
+function newLessonModal(c, presetStudent, date, time){
+  const studs = enrolled(c.id);
+  if (!studs.length) { toast("Сначала подключите учеников к курсу", true); return; }
+  const startWd = ((date ? new Date(date + "T00:00:00") : addDays(1)).getDay() + 6) % 7;
+  openModal(`${modalHead("Назначить занятие", "Дата и время — любые, для конкретного ученика.")}
+    <form data-form="lesson">
+      <input type="hidden" name="courseId" value="${c.id}">
+      <div class="field"><label for="l-student">Ученик</label><select id="l-student" name="studentId">${studs.map(s => `<option value="${s.id}"${s.id === presetStudent ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="frow">
+        <div class="field"><label for="l-date">Дата</label><input id="l-date" name="date" type="date" required min="${dstr(new Date())}" value="${date || dstr(addDays(1))}"></div>
+        <div class="field"><label for="l-time">Время</label><input id="l-time" name="time" type="time" required value="${time || "17:00"}"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label for="l-dur">Длительность</label><select id="l-dur" name="duration"><option value="45">45 минут</option><option value="60" selected>60 минут</option><option value="90">90 минут</option><option value="120">120 минут</option></select></div>
+        <div class="field"><label for="l-topic">Тема занятия</label><input id="l-topic" name="topic" required maxlength="100" placeholder="Тригонометрия: уравнения"></div>
+      </div>
+      <div class="field" style="margin-bottom:8px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="l-repeat" style="width:16px;height:16px;accent-color:var(--gold)"> Повторять серией по дням недели</label></div>
+      <div id="series-block" hidden>
+        <div class="field"><label>Дни недели — в какие будут занятия</label>
+          <div class="wdpick">${WD_FULL.map((w, i) => wdRowHTML(i, i === startWd, time || "17:00")).join("")}</div>
+          <div class="hint">Серия начинается с даты выше и идёт по выбранным дням недели. У каждого дня своё время.</div>
+        </div>
+        <div class="frow">
+          <div class="field"><label for="l-count">Число занятий</label><input id="l-count" name="count" type="number" min="1" max="60" value="4"></div>
+          <div class="field"><label for="l-until">Или до даты (необязательно)</label><input id="l-until" name="until" type="date"></div>
+        </div>
+        <div class="field"><label for="l-topics">Чередование тем (по одной в строке, необязательно)</label><textarea id="l-topics" name="topics" style="min-height:64px" placeholder="Теория&#10;Практика"></textarea></div>
+        <div class="hint">Темы циклически чередуются из списка по всем занятиям серии.</div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-gold" type="submit">${I.cal} Назначить</button></div>
+    </form>`);
+}
+function newHWModal(c){
+  const studs = enrolled(c.id);
+  const d = addDays(3);
+  openModal(`${modalHead("Выдать домашнее задание", "Ученики получат уведомление в браузере и в кабинете.")}
+    <form data-form="hw">
+      <input type="hidden" name="courseId" value="${c.id}">
+      <div class="field"><label for="h-title">Название</label><input id="h-title" name="title" required maxlength="100" placeholder="Вариант №7: задания 1–12"></div>
+      <div class="frow">
+        <div class="field"><label for="h-kind">Формат</label><select id="h-kind" name="kind"><option value="text">Текстовое задание</option><option value="test">Тест с полями ответов</option></select></div>
+        <div class="field"><label for="h-due">Дедлайн</label><input id="h-due" name="due" type="datetime-local" required value="${dstr(d)}T20:00"></div>
+      </div>
+      <div class="field"><label for="h-edit">Изменение ответа учеником</label><select id="h-edit" name="allowEdit"><option value="until_grade">Можно изменять до оценки</option><option value="never">Запретить изменение</option><option value="always">Можно изменять всегда (после оценки тоже)</option></select></div>
+      <div class="field" id="desc-field"><label for="h-desc">Задание</label><textarea id="h-desc" name="desc" maxlength="2000" placeholder="Что нужно сделать, какие материалы использовать"></textarea></div>
+      <div class="field" id="qblock" hidden>
+        <label>Вопросы — ученик введёт ответ в поле под каждым</label>
+        <div id="qwrap">${qCardHTML(1)}</div>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="add-question">${I.plus} Добавить вопрос</button>
+      </div>
+      <div class="frow">
+        <div class="field"><label for="h-for">Кому</label><select id="h-for" name="studentId"><option value="">Всему курсу</option>${studs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>Материалы (до 5 файлов, 10 МБ каждый)</label><div class="fielddrop"><input id="h-files" type="file" multiple></div></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-gold" type="submit">${I.send} Выдать</button></div>
+    </form>`);
+}
+function hwDetailModal(h){
+  const c = courseById(h.courseId);
+  const targets = hwTargets(h);
+  const body = targets.map(s => {
+    const sub = subFor(h.id, s.id);
+    if (!sub) return `<div class="subcard"><div class="who"><span class="avatar">${esc(initials(s.name))}</span><span class="t">${esc(s.name)}</span><span class="status ${new Date(h.due) < new Date() ? "st-late" : "st-none"}">${new Date(h.due) < new Date() ? "Просрочено" : "Не сдано"}</span></div></div>`;
+    const graded = sub.grade != null;
+    let answersHTML;
+    let autoLine = "";
+    if (h.kind === "test") {
+      let ans = {}; try { ans = JSON.parse(sub.text); } catch(e){}
+      const wc = h.questions.filter(q => q.correct !== undefined);
+      if (wc.length) autoLine = ` · автопроверка ${wc.filter(q => norm(ans[q.id]) === norm(q.correct)).length}/${wc.length}`;
+      answersHTML = h.questions.map((q, i) => {
+        const val = ans[q.id] || "";
+        const ok = q.correct !== undefined && val ? norm(val) === norm(q.correct) : null;
+        const badge = ok === null ? "" : `<span class="status ${ok ? "st-done" : "st-late"} qbadge">${ok ? "верно" : "неверно"}</span>`;
+        return `<div class="qa"><div class="qt">${i + 1}. ${esc(q.text)}${badge}</div>
+          ${q.files?.length ? `<div class="filelist" style="margin-bottom:6px">${q.files.map(fileDownHTML).join("")}</div>` : ""}
+          <div class="qv${val ? "" : " empty"}">${esc(val || "нет ответа")}</div>
+          ${q.correct !== undefined ? `<div class="gmeta" style="margin-top:4px">Правильный ответ: ${esc(q.correct)}</div>` : ""}</div>`;
+      }).join("");
+    } else answersHTML = `<div class="answer">${esc(sub.text)}</div>`;
+    return `<div class="subcard">
+      <div class="who"><span class="avatar">${esc(initials(s.name))}</span><span class="t">${esc(s.name)}</span>
+        ${graded ? `<span class="gradechip">${sub.grade} / 5</span>` : `<span class="status st-wait">На проверке</span>`}
+        ${sub.edits > 0 ? `<span class="status st-wait">изменён ${sub.edits} ${plural(sub.edits, "раз", "раза", "раз")}</span>` : ""}</div>
+      <div class="gmeta">Сдано ${fmtDT(sub.submittedAt)}${autoLine}</div>
+      ${answersHTML}
+      ${sub.files?.length ? `<div class="filelist" style="margin-bottom:12px">${sub.files.map(fileDownHTML).join("")}</div>` : ""}
+      ${historyBlockHTML(h, sub)}
+      ${graded ? (sub.comment ? `<div class="commentbox">${esc(sub.comment)}</div>` : `<div class="gmeta">Без комментария</div>`)
+      : `<form data-form="grade" class="gradeline">
+          <input type="hidden" name="subId" value="${sub.id}">
+          <div class="field"><label>Оценка</label><select name="grade"><option value="5">5 — отлично</option><option value="4">4 — хорошо</option><option value="3">3 — удовл.</option><option value="2">2 — плохо</option></select></div>
+          <div class="field" style="flex:2"><label>Комментарий</label><input name="comment" maxlength="300" placeholder="Что получилось, что доработать"></div>
+          <button class="btn btn-gold btn-sm" type="submit" style="margin-bottom:1px">${I.check} Оценить</button>
+        </form>`}
+    </div>`;
+  }).join("");
+  openModal(`${modalHead(esc(h.title), `${esc(c.title)} · дедлайн ${fmtDT(h.due)} · ${h.studentId ? "индивидуальное задание" : "весь курс"}${h.kind === "test" ? ` · тест, ${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}` : ""}`)}
+    ${h.desc ? `<div class="subcard" style="background:rgba(0,0,0,.3)"><div class="gmeta" style="margin-bottom:6px">Задание</div><div style="font-size:13.5px;line-height:1.6;white-space:pre-wrap">${esc(h.desc)}</div></div>` : ""}
+    ${h.files?.length ? `<div class="subcard" style="background:rgba(0,0,0,.3)"><div class="gmeta">Материалы</div><div class="filelist">${h.files.map(fileDownHTML).join("")}</div></div>` : ""}
+    ${targets.length ? body : `<div class="empty">${I.users}<div class="t">В курсе нет учеников</div><div class="d">Задание увидят все, кто подключится к курсу.</div></div>`}
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">Закрыть</button></div>`, true);
+}
+let attachRemove = [];
+function submitHWModal(h, u){
+  const sub = subFor(h.id, u.id);
+  const late = new Date(h.due) < new Date();
+  attachRemove = [];
+  let prev = {};
+  if (h.kind === "test" && sub) { try { prev = JSON.parse(sub.text); } catch(e){} }
+  const answersHTML = h.kind === "test"
+    ? h.questions.map((q, i) => {
+        let badge = "";
+        if (sub && q.correct !== undefined) {
+          const ok = norm(prev[q.id]) === norm(q.correct);
+          badge = `<span class="status ${ok ? "st-done" : "st-late"} qbadge">${ok ? "верно" : "неверно"}</span>`;
+        }
+        const qfiles = q.files?.length ? `<div class="filelist" style="margin-bottom:8px">${q.files.map(fileDownHTML).join("")}</div>` : "";
+        const field = q.qtype === "choice"
+          ? `<div class="q-choice-block" style="margin-top:0">${q.options.map((o, j) => `<label class="qopt" style="cursor:pointer"><input type="radio" name="ans-${q.id}" value="${esc(o)}"${j === 0 ? " required" : ""}${prev[q.id] === o ? " checked" : ""}><span style="font-size:13.5px;line-height:1.4">${esc(o)}</span></label>`).join("")}</div>`
+          : `<input name="ans" data-q="${q.id}" required maxlength="2000" value="${esc(prev[q.id] || "")}" placeholder="Ваш ответ">`;
+        return `<div class="field"><label>${i + 1}. ${esc(q.text)}${badge}</label>${qfiles}${field}</div>`;
+      }).join("")
+    : `<div class="field"><label for="s-text">Ваш ответ</label><textarea id="s-text" name="text" required maxlength="8000" placeholder="Решение, ответы, ссылка на работу">${esc(sub?.text || "")}</textarea></div>`;
+  openModal(`${modalHead(esc(h.title), `Дедлайн ${fmtDT(h.due)}${late ? " · истёк — сдать всё равно можно" : ""}${h.kind === "test" ? " · тест" : ""}`)}
+    ${sub?.grade != null ? `<div class="notif-banner" style="margin-bottom:16px">${I.clock}<div class="grow"><div class="t">Работа оценена: ${sub.grade}/5</div><div class="d">После изменения ответа оценка сбросится, и работа уйдёт на повторную проверку.</div></div></div>` : ""}
+    ${h.desc ? `<div class="subcard" style="background:rgba(0,0,0,.3)"><div class="gmeta" style="margin-bottom:6px">Задание</div><div style="font-size:13.5px;line-height:1.6;white-space:pre-wrap">${esc(h.desc)}</div></div>` : ""}
+    ${h.files?.length ? `<div class="subcard" style="background:rgba(0,0,0,.3)"><div class="gmeta">Материалы репетитора</div><div class="filelist">${h.files.map(fileDownHTML).join("")}</div></div>` : ""}
+    <form data-form="submission">
+      <input type="hidden" name="hwId" value="${h.id}">
+      ${answersHTML}
+      ${sub && versionsOf(sub).length > 1 ? `<div class="field"><label>История ответов</label>${historyBlockHTML(h, sub)}</div>` : ""}
+      ${sub?.files?.length ? `<div class="field"><label>Прикреплённые файлы</label><div class="filelist" id="attach-list">${sub.files.map(f => fileChipHTML(f, true)).join("")}</div></div>` : ""}
+      <div class="field"><label>Прикрепить файлы (до 5, 10 МБ каждый)</label><div class="fielddrop"><input id="s-files" type="file" multiple></div></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button><button class="btn btn-gold" type="submit">${I.send} ${sub ? "Обновить ответ" : "Сдать работу"}</button></div>
+    </form>`);
+}
+const FEATURES = {
+  courses:{ t:"Курсы и ученики", d:"Любой репетитор регистрируется и создаёт курсы по своему предмету. Ученики подключаются по коду приглашения — без лишних шагов. Все ученики курса видны в одном списке." },
+  schedule:{ t:"Индивидуальное расписание", d:"Занятия назначаются каждому ученику отдельно: любые даты, время и длительность. У ученика в кабинете — только его занятия, у репетитора — общая картина с фильтром по ученику." },
+  homework:{ t:"Проверка домашних заданий", d:"Выдавайте ДЗ всему курсу или конкретному ученику, ставьте дедлайны. Ученик сдаёт ответ текстом, репетитор ставит оценку по пятибалльной шкале и оставляет комментарий." },
+  notify:{ t:"Уведомления в браузере", d:"Новое ДЗ, сданная работа, оценка, назначенное занятие и напоминание за сутки до урока — всё приходит push-уведомлением браузера и дублируется в центре уведомлений." },
+};
+function featureModal(key){
+  const f = FEATURES[key];
+  openModal(`${modalHead(f.t, "")}<p style="font-size:14px;line-height:1.7;color:var(--mut)">${f.d}</p>
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">Закрыть</button><button class="btn btn-gold" data-action="feature-start">Создать аккаунт</button></div>`);
+}
+
+/* ---------- actions ---------- */
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-action]");
+  if (!el) {
+    if (state.bellOpen && !e.target.closest(".bellwrap")) { state.bellOpen = false; render(); }
+    return;
+  }
+  const a = el.dataset.action;
+  const u = me();
+  switch (a) {
+    case "go-auth": state.authTab = el.dataset.tab || "login"; go("auth"); break;
+    case "go-landing": go("landing"); break;
+    case "auth-tab": state.authTab = el.dataset.tab; render(); break;
+    case "auth-role": state.authRole = el.dataset.role; render(); break;
+    case "feature": featureModal(el.dataset.f); break;
+    case "feature-start": closeModal(); state.authTab = "register"; go("auth"); break;
+    case "demo": {
+      try {
+        const j = await api("/api/demo", { role: el.dataset.role });
+        setToken(j.token); knownNotifs = null;
+        state.view = "dash"; state.bellOpen = false; await refresh(); go("app");
+        toast(`Демо-вход: ${me().name}`);
+      } catch(err){ toast(err.message, true); }
+      break;
+    }
+    case "logout": api("/api/logout", {}).catch(() => {}); setToken(null); currentUser = null; state.view = "dash"; state.bellOpen = false; go("landing"); break;
+    case "dash": state.view = "dash"; state.courseId = null; state.bellOpen = false; render(); window.scrollTo(0,0); break;
+    case "open-course": state.view = "course"; state.courseId = el.dataset.id; state.tab = u?.role === "tutor" ? "students" : "schedule"; state.schedFilter = "all"; state.bellOpen = false; render(); window.scrollTo(0,0); break;
+    case "tab": state.tab = el.dataset.tab; render(); break;
+    case "bell": state.bellOpen = !state.bellOpen; render(); break;
+    case "read-all": await api("/api/notifications/read", { all:true }).catch(err => toast(err.message, true)); await refresh(); break;
+    case "notif": {
+      const n = db.notifications.find(x => x.id === el.dataset.id);
+      if (n) {
+        await api("/api/notifications/read", { id:n.id }).catch(() => {});
+        n.read = true; state.bellOpen = false;
+        if (n.link?.courseId) { state.view = "course"; state.courseId = n.link.courseId; state.tab = n.link.tab || "students"; render(); if (n.link.hwId) { const h = db.homeworks.find(x => x.id === n.link.hwId); if (h) hwDetailModal(h); } }
+        else render();
+      }
+      break;
+    }
+    case "enable-notifs": {
+      if (!("Notification" in window)) { toast("Браузер не поддерживает уведомления", true); break; }
+      Notification.requestPermission().then(p => {
+        if (p === "granted") { toast("Уведомления включены"); try { new Notification("Кафедра", { body:"Уведомления подключены. Будем сообщать о занятиях и ДЗ." }); } catch(err){} }
+        else toast("Уведомления запрещены в настройках браузера", true);
+        render();
+      });
+      break;
+    }
+    case "new-course": newCourseModal(); break;
+    case "new-lesson": { const c = courseById(state.courseId); if (c) newLessonModal(c, el.dataset.student || null); break; }
+    case "new-hw": { const c = courseById(state.courseId); if (c) newHWModal(c); break; }
+    case "open-hw": { const h = db.homeworks.find(x => x.id === el.dataset.id); if (h) hwDetailModal(h); break; }
+    case "submit-hw": { const h = db.homeworks.find(x => x.id === el.dataset.id); if (h && u) submitHWModal(h, u); break; }
+    case "copy-code": {
+      const code = el.dataset.code;
+      (navigator.clipboard?.writeText(code) || Promise.reject()).then(() => toast("Код скопирован: " + code)).catch(() => toast("Код: " + code));
+      break;
+    }
+    case "del-lesson": {
+      try { await api("/api/lessons/" + el.dataset.id, null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
+      catch(err){ toast(err.message, true); }
+      break;
+    }
+    case "remove-student": {
+      const c = courseById(state.courseId);
+      const s = userById(el.dataset.id);
+      if (c && s && confirm(`Отключить ${s.name} от курса «${c.title}»? Его занятия и ответы по курсу будут удалены.`)) {
+        try { await api("/api/remove-student", { courseId:c.id, studentId:s.id }); await refresh(); toast("Ученик отключён"); }
+        catch(err){ toast(err.message, true); }
+      }
+      break;
+    }
+    case "close-modal": closeModal(); break;
+    case "add-question": {
+      const wrap = $("#qwrap");
+      if (wrap.children.length >= 30) { toast("Не больше 30 вопросов", true); break; }
+      wrap.insertAdjacentHTML("beforeend", qCardHTML(wrap.children.length + 1));
+      wrap.lastElementChild.querySelector(".q-text").focus();
+      break;
+    }
+    case "del-question": {
+      const wrap = $("#qwrap");
+      if (wrap.children.length <= 1) { toast("Нужен хотя бы один вопрос", true); break; }
+      el.closest(".qcard").remove();
+      [...wrap.children].forEach((r, i) => r.querySelector(".qnum").textContent = i + 1);
+      break;
+    }
+    case "add-option": {
+      const opts = el.closest(".q-choice-block").querySelector(".q-opts");
+      if (opts.children.length >= 8) { toast("Не больше 8 вариантов", true); break; }
+      const k = el.closest(".qcard").dataset.key;
+      opts.insertAdjacentHTML("beforeend", optRowHTML(k, opts.children.length));
+      break;
+    }
+    case "del-option": {
+      const opts = el.closest(".q-opts");
+      if (opts.children.length <= 2) { toast("Нужно минимум 2 варианта", true); break; }
+      el.closest(".qopt").remove();
+      [...opts.children].forEach((r, i) => r.querySelector('input[type="radio"]').value = i);
+      break;
+    }
+    case "rm-attach": {
+      attachRemove.push(el.dataset.id);
+      el.closest(".filechip").remove();
+      break;
+    }
+    case "toggle-history": {
+      const id = el.dataset.id;
+      histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id);
+      const sub = db.submissions.find(x => x.id === id);
+      const h = sub && db.homeworks.find(x => x.id === sub.hwId);
+      if (h) {
+        if (state.screen === "app" && $("#modalroot").classList.contains("open"))
+          me()?.role === "tutor" ? hwDetailModal(h) : submitHWModal(h, me());
+        else render();
+      }
+      break;
+    }
+    case "calendar": state.view = "calendar"; state.bellOpen = false; render(); window.scrollTo(0,0); break;
+    case "cal-view": state.calView = el.dataset.v; render(); break;
+    case "cal-prev": calShift(-1); render(); break;
+    case "cal-next": calShift(1); render(); break;
+    case "cal-today": state.calAnchor = new Date(); render(); break;
+    case "cal-cell": state.calView = "day"; state.calAnchor = new Date(el.dataset.date + "T00:00:00"); render(); break;
+    case "open-lesson": { const l = db.lessons.find(x => x.id === el.dataset.id); if (l) lessonModal(l); break; }
+    case "edit-lesson": { const l = db.lessons.find(x => x.id === el.dataset.id); if (l) editLessonModal(l); break; }
+    case "cal-slot": {
+      const u2 = me();
+      if (u2?.role !== "tutor") break;
+      const courses = myCourses(u2);
+      const c = courseById(state.calCourse !== "all" ? state.calCourse : courses[0]?.id);
+      if (!c) { toast("Сначала создайте курс", true); break; }
+      newLessonModal(c, state.calStudent !== "all" ? state.calStudent : null, el.dataset.date, el.dataset.time);
+      break;
+    }
+    case "download-file": {
+      try {
+        const r = await fetch("/api/files/" + el.dataset.id, { headers: token ? { Authorization:"Bearer " + token } : {} });
+        if (!r.ok) throw new Error("Не удалось скачать файл");
+        const blob = await r.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = el.dataset.name || "file";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch(err){ toast(err.message, true); }
+      break;
+    }
+  }
+});
+
+/* filter select (change event) */
+document.addEventListener("change", e => {
+  if (e.target.id === "sched-filter") { state.schedFilter = e.target.value; render(); }
+  if (e.target.id === "h-kind") {
+    const test = e.target.value === "test";
+    $("#qblock").hidden = !test;
+    $("#desc-field").hidden = test;
+    $("#h-desc").required = !test;
+  }
+  if (e.target.classList.contains("q-type")) {
+    const card = e.target.closest(".qcard");
+    const choice = e.target.value === "choice";
+    card.querySelector(".q-input-block").hidden = choice;
+    card.querySelector(".q-choice-block").hidden = !choice;
+  }
+  if (e.target.id === "l-repeat") { $("#series-block").hidden = !e.target.checked; $("#l-topic").required = !e.target.checked; }
+  if (e.target.classList.contains("wd-check")) {
+    const row = e.target.closest(".wdrow");
+    const t = row.querySelector(".wd-time");
+    t.disabled = !e.target.checked;
+    row.classList.toggle("on", e.target.checked);
+    if (e.target.checked) t.value = $("#l-time").value || "17:00";
+  }
+  if (e.target.id === "cal-course") { state.calCourse = e.target.value; render(); }
+  if (e.target.id === "cal-student") { state.calStudent = e.target.value; render(); }
+});
+
+/* ---------- forms ---------- */
+document.addEventListener("submit", async e => {
+  const f = e.target.closest("[data-form]");
+  if (!f) return;
+  e.preventDefault();
+  const fd = new FormData(f);
+  const get = k => String(fd.get(k) || "").trim();
+  const kind = f.dataset.form;
+  const u = me();
+
+  if (kind === "login") {
+    try {
+      const j = await api("/api/login", { email:get("email"), pass:get("pass") });
+      setToken(j.token); knownNotifs = null;
+      state.view = "dash"; await refresh(); go("app");
+      toast(`Здравствуйте, ${me().name.split(" ")[0]}!`);
+    } catch(err){ authError(err.message); }
+    return;
+  }
+  if (kind === "register") {
+    try {
+      const j = await api("/api/register", { name:get("name"), email:get("email"), pass:get("pass"), role:state.authRole });
+      setToken(j.token); knownNotifs = null;
+      state.view = "dash"; await refresh(); go("app");
+      toast(`Аккаунт создан: ${state.authRole === "tutor" ? "репетитор" : "ученик"}`);
+    } catch(err){ authError(err.message); }
+    return;
+  }
+  if (!u) return;
+
+  if (kind === "course") {
+    try {
+      const j = await api("/api/courses", { title:get("title"), subject:get("subject"), desc:get("desc") });
+      closeModal(); await refresh();
+      state.view = "course"; state.courseId = j.courseId; state.tab = "students"; render();
+      toast("Курс создан. Код приглашения: " + j.code);
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "join") {
+    try {
+      const j = await api("/api/join", { code:get("code") });
+      f.reset(); await refresh();
+      toast(`Вы в курсе «${courseById(j.courseId)?.title}»`);
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "lesson") {
+    try {
+      let series = null;
+      if ($("#l-repeat")?.checked) {
+        const weekdays = [...f.querySelectorAll(".wd-check:checked")].map(ch => ({
+          weekday: +ch.dataset.wd, time: ch.closest(".wdrow").querySelector(".wd-time").value
+        }));
+        if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
+        series = {
+          weekdays,
+          count: parseInt(get("count"), 10) || 4,
+          until: get("until") || null,
+          topics: get("topics").split("\n").map(s => s.trim()).filter(Boolean)
+        };
+      }
+      const j = await api("/api/lessons", { courseId:get("courseId"), studentId:get("studentId"), date:get("date"), time:get("time"), duration:get("duration"), topic:get("topic"), series });
+      closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "lesson-edit") {
+    try {
+      const j = await api("/api/lessons/edit", { id:get("id"), date:get("date"), time:get("time"), duration:get("duration"), topic:get("topic"), scope:get("scope") || "one" });
+      closeModal(); await refresh(); toast(j.count > 1 ? `Изменено занятий в цепочке: ${j.count}` : "Занятие изменено");
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "hw") {
+    try {
+      const hwKind = get("kind");
+      const questions = [];
+      if (hwKind === "test") {
+        for (const card of f.querySelectorAll(".qcard")) {
+          const text = card.querySelector(".q-text").value.trim();
+          if (!text) continue;
+          const qtype = card.querySelector(".q-type").value;
+          const qfiles = await readFiles(card.querySelector(".q-files"));
+          if (qtype === "choice") {
+            const options = [...card.querySelectorAll(".q-opt")].map(i => i.value.trim()).filter(Boolean);
+            const checked = card.querySelector('input[type="radio"]:checked');
+            questions.push({ text, qtype, options, correct:checked ? options[+checked.value] || "" : "", files:qfiles });
+          } else {
+            questions.push({ text, qtype, correct:card.querySelector(".q-correct").value.trim(), files:qfiles });
+          }
+        }
+      }
+      if (hwKind === "test" && !questions.length) { toast("Добавьте хотя бы один вопрос", true); return; }
+      const files = await readFiles($("#h-files"));
+      await api("/api/homeworks", { courseId:get("courseId"), title:get("title"), desc:get("desc"), due:get("due"), studentId:get("studentId") || null, kind:hwKind, questions, files, allowEdit:get("allowEdit") });
+      closeModal(); await refresh(); toast(hwKind === "test" ? "Тест выдан" : "Задание выдано");
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "submission") {
+    try {
+      const h = db.homeworks.find(x => x.id === get("hwId"));
+      if (!h) return;
+      let text;
+      if (h.kind === "test") {
+        const answers = {};
+        for (const q of h.questions) {
+          const v = q.qtype === "choice"
+            ? (f.querySelector(`input[name="ans-${q.id}"]:checked`)?.value || "")
+            : (f.querySelector(`input[data-q="${q.id}"]`)?.value || "").trim();
+          if (!v) { toast("Ответьте на все вопросы теста", true); return; }
+          answers[q.id] = v;
+        }
+        text = JSON.stringify(answers);
+      } else text = get("text");
+      const addFiles = await readFiles($("#s-files"));
+      await api("/api/submissions", { hwId:get("hwId"), text, addFiles, removeFileIds:attachRemove });
+      closeModal(); await refresh(); toast("Работа отправлена репетитору");
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+  if (kind === "grade") {
+    try {
+      const subId = get("subId");
+      await api("/api/grade", { subId, grade:get("grade"), comment:get("comment") });
+      await refresh();
+      const sub = db.submissions.find(x => x.id === subId);
+      const h = sub && db.homeworks.find(x => x.id === sub.hwId);
+      if (h) hwDetailModal(h);
+      toast("Оценка выставлена");
+    } catch(err){ toast(err.message, true); }
+    return;
+  }
+});
+
+/* ================================================================
+   HERO: ряд 3D-книг с волной от курсора (CSS 3D + пружины)
+   ================================================================ */
+const BOOKS = [
+  { t:"Математика", s:"Профильный уровень", bg:"#013eb0", fg:"#f4f3ef", deco:"bauhaus" },
+  { t:"Физика", s:"Механика и поля", bg:"#000621", fg:"#7fd4ff", deco:"grid" },
+  { t:"Химия", s:"Органика и неорганика", bg:"#076368", fg:"#eafaf5", deco:"flask" },
+  { t:"Английский", s:"Grammar & Speaking", bg:"#c62420", fg:"#f7f1e6", deco:"letters" },
+  { t:"История", s:"От Руси до империи", bg:"#7f7263", fg:"#f2ecde", deco:"column" },
+  { t:"Информатика", s:"Алгоритмы и код", bg:"#0c0b0b", fg:"#5fd39a", deco:"binary" },
+  { t:"Литература", s:"Золотой век", bg:"#170402", fg:"#e8c268", deco:"quote" },
+  { t:"Биология", s:"Клетка и организм", bg:"#0a291c", fg:"#cfe8c9", deco:"leaf" },
+  { t:"География", s:"Материки и океаны", bg:"#021f42", fg:"#e8d9a8", deco:"globe" },
+  { t:"Обществознание", s:"Право и экономика", bg:"#494e68", fg:"#f2f1ed", deco:"scales" },
+  { t:"Русский язык", s:"Орфография и пунктуация", bg:"#f4f3ef", fg:"#16120d", deco:"swiss" },
+  { t:"Экономика", s:"Спрос и предложение", bg:"#ae4716", fg:"#fbe9d2", deco:"chart" },
+  { t:"Геометрия", s:"Планиметрия", bg:"#195433", fg:"#e9f2e4", deco:"compass" },
+  { t:"Астрономия", s:"Звёзды и галактики", bg:"#09150b", fg:"#b8acd3", deco:"moon" },
+  { t:"Французский", s:"Le français", bg:"#b8acd3", fg:"#1d1630", deco:"letters" },
+  { t:"Подготовка к школе", s:"Первые шаги", bg:"#f7d547", fg:"#16120d", deco:"sun" },
+];
+function decoSVG(kind, fg){
+  const o = `opacity=".5"`;
+  const svgs = {
+    bauhaus:`<circle cx="70" cy="120" r="46" fill="${fg}" ${o}/><path d="M18 200a44 44 0 0188 0z" fill="${fg}" opacity=".32"/><rect x="20" y="60" width="34" height="34" fill="${fg}" opacity=".28"/>`,
+    grid:`<g stroke="${fg}" stroke-width=".7" opacity=".4">${Array.from({length:9},(_,i)=>`<line x1="0" y1="${40+i*24}" x2="140" y2="${40+i*24}"/>`).join("")}${Array.from({length:6},(_,i)=>`<line x1="${10+i*24}" y1="40" x2="${10+i*24}" y2="232"/>`).join("")}</g><circle cx="82" cy="136" r="26" fill="none" stroke="${fg}" stroke-width="1.6" opacity=".9"/>`,
+    flask:`<path d="M58 70h24M62 70v40l-24 66a10 10 0 009 14h46a10 10 0 009-14l-24-66V70" fill="none" stroke="${fg}" stroke-width="2" opacity=".75"/><circle cx="62" cy="168" r="5" fill="${fg}" opacity=".6"/><circle cx="80" cy="178" r="3.6" fill="${fg}" opacity=".6"/>`,
+    letters:`<text x="20" y="150" font-family="Georgia,serif" font-size="88" fill="${fg}" opacity=".55">Aa</text><text x="76" y="205" font-family="Georgia,serif" font-size="44" fill="${fg}" opacity=".35">Bb</text>`,
+    column:`<g stroke="${fg}" stroke-width="2" opacity=".65" fill="none"><path d="M40 80h60M44 92h52M48 92v90M62 92v90M78 92v90M92 92v90M40 182h60M34 194h72"/></g>`,
+    binary:`<g font-family="monospace" font-size="13" fill="${fg}" opacity=".5"><text x="18" y="80">01001 10110</text><text x="18" y="104">11010 00101</text><text x="18" y="128">00111 01001</text><text x="18" y="152">10010 11100</text><text x="18" y="176">01101 00011</text></g>`,
+    quote:`<text x="16" y="165" font-family="Georgia,serif" font-size="150" fill="${fg}" opacity=".5">«</text><text x="62" y="215" font-family="Georgia,serif" font-size="150" fill="${fg}" opacity=".3">»</text>`,
+    leaf:`<path d="M70 60c34 26 34 84 0 122-34-38-34-96 0-122z" fill="none" stroke="${fg}" stroke-width="2" opacity=".7"/><path d="M70 70v104M70 96l18-14M70 120l-18-14M70 144l18-14" stroke="${fg}" stroke-width="1.4" opacity=".55" fill="none"/>`,
+    globe:`<circle cx="70" cy="130" r="48" fill="none" stroke="${fg}" stroke-width="1.8" opacity=".7"/><ellipse cx="70" cy="130" rx="22" ry="48" fill="none" stroke="${fg}" stroke-width="1.2" opacity=".5"/><path d="M24 114h92M24 146h92" stroke="${fg}" stroke-width="1.2" opacity=".5"/>`,
+    scales:`<g stroke="${fg}" stroke-width="2" fill="none" opacity=".7"><path d="M70 70v100M40 170h60M30 92h80M30 92l-14 34a16 16 0 0032 0zM110 92l-14 34a16 16 0 0032 0z"/></g>`,
+    swiss:`<g fill="${fg}" opacity=".8"><rect x="20" y="70" width="10" height="110"/><rect x="38" y="70" width="10" height="110" opacity=".55"/><rect x="56" y="70" width="10" height="110" opacity=".3"/><circle cx="102" cy="96" r="18"/></g>`,
+    chart:`<g stroke="${fg}" stroke-width="2" fill="none" opacity=".75"><path d="M24 180V70M24 180h96"/><path d="M34 160l24-30 20 14 34-52" stroke-width="2.4"/></g><circle cx="112" cy="92" r="4.5" fill="${fg}" opacity=".85"/>`,
+    compass:`<circle cx="70" cy="128" r="46" fill="none" stroke="${fg}" stroke-width="1.8" opacity=".7"/><path d="M70 82v92M24 128h92" stroke="${fg}" stroke-width="1" opacity=".4"/><path d="M70 128l30-30" stroke="${fg}" stroke-width="2.2" opacity=".85"/>`,
+    moon:`<g fill="${fg}" opacity=".75"><circle cx="34" cy="120" r="12"/><circle cx="70" cy="120" r="12" opacity=".55"/><circle cx="106" cy="120" r="12" opacity=".3"/></g><path d="M22 160h96" stroke="${fg}" stroke-width="1" opacity=".4"/>`,
+    sun:`<circle cx="70" cy="128" r="30" fill="${fg}" opacity=".55"/><g stroke="${fg}" stroke-width="2.4" opacity=".6">${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="${70+Math.cos(a)*40}" y1="${128+Math.sin(a)*40}" x2="${70+Math.cos(a)*52}" y2="${128+Math.sin(a)*52}"/>`;}).join("")}</g>`,
+  };
+  return `<svg viewBox="0 0 140 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${svgs[kind] || ""}</svg>`;
+}
+function shade(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
+  return `rgb(${r},${g},${b})`;
+}
+function buildBooks(){
+  const wrap = $("#books");
+  const N = BOOKS.length;
+  wrap.innerHTML = BOOKS.map((b, i) => {
+    const fs = `calc(var(--bw2) * ${b.t.length > 13 ? .125 : .155})`;
+    return `<div class="bookw" data-i="${i}" style="left:calc(84vw - ${i * 6}vw);top:calc(63vh - ${i * 1.05}vh);z-index:${200 - i};transform:scale(${(1 - i * .02).toFixed(3)})">
+      <div class="brise"><div class="bscale"><div class="b3d">
+        <div class="bface f-pages"></div>
+        <div class="bface f-top"></div>
+        <div class="bface f-spine" style="background:${shade(b.bg, .62)}"></div>
+        <div class="bface f-back" style="background:${shade(b.bg, .5)}"></div>
+        <div class="bface f-cover" style="background:${b.bg};color:${b.fg}">
+          <div class="cover">
+            <div class="deco">${decoSVG(b.deco, b.fg)}</div>
+            <div class="cs" style="font-size:calc(var(--bw2)*.052);opacity:.85">Кафедра · курс</div>
+            <div>
+              <div class="ct" style="font-size:${fs}">${esc(b.t)}</div>
+              <div class="ca" style="font-size:calc(var(--bw2)*.055);opacity:.75;margin-top:6%">${esc(b.s)}</div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+    </div>`;
+  }).join("");
+}
+function initHeroMotion(){
+  const wrap = $("#books");
+  const rises = [...wrap.querySelectorAll(".brise")];
+  const wrappers = [...wrap.querySelectorAll(".bookw")];
+  const N = rises.length;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  let centers = [];
+  function measure(){
+    document.documentElement.style.setProperty("--bw", "clamp(88px, 12vw, 185px)");
+    document.documentElement.style.setProperty("--bh", "calc(var(--bw) * 1.5)");
+    document.documentElement.style.setProperty("--d", "calc(var(--bw) * .16)");
+    document.documentElement.style.setProperty("--bw2", "calc(var(--bw) * 2)");
+    document.documentElement.style.setProperty("--bh2", "calc(var(--bh) * 2)");
+    document.documentElement.style.setProperty("--d2", "calc(var(--d) * 2)");
+    centers = wrappers.map(w => { const r = w.getBoundingClientRect(); return { x:r.left + r.width/2, y:r.top + r.height/2 }; });
+  }
+  measure();
+  addEventListener("resize", measure);
+  if (reduced) { rises.forEach(r => r.style.transform = "none"); return; }
+
+  const y = new Float64Array(N).fill(window.innerHeight * .7);
+  const v = new Float64Array(N);
+  const lift = new Float64Array(N);
+  const lv = new Float64Array(N);
+  let mx = -9999, my = -9999, lastMove = -9999;
+  addEventListener("pointermove", e => { mx = e.clientX; my = e.clientY; lastMove = performance.now(); });
+  addEventListener("pointerleave", () => { mx = my = -9999; });
+  addEventListener("blur", () => { mx = my = -9999; });
+
+  const K = 70, C = 12.5, t0 = performance.now();
+  let prev = t0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    if ($("#landing").classList.contains("gone")) { prev = now; return; }
+    let dt = Math.min((now - prev) / 1000, .05); prev = now;
+    const t = (now - t0) / 1000;
+    const s = Math.max(innerWidth, innerHeight) * .085;
+    let px = mx, py = my;
+    if (coarse || now - lastMove > 4000) {
+      const u = (Math.sin(t * .45) + 1) / 2;
+      const a = centers[N - 1], b = centers[0];
+      if (a && b) { px = a.x + (b.x - a.x) * u; py = a.y + (b.y - a.y) * u; }
+    }
+    const h = dt / 4;
+    for (let i = 0; i < N; i++) {
+      const c = centers[i]; if (!c) continue;
+      const introTarget = t > .25 + (N - i) * .035 ? 0 : innerHeight * .7;
+      let infl = 0;
+      if (px > -999) { const dx = c.x - px, dy = (c.y - py) * .55; infl = Math.exp(-(dx*dx + dy*dy) / (s*s)); }
+      const liftTarget = innerHeight * .075 * infl;
+      for (let k = 0; k < 4; k++) {
+        v[i] += ((introTarget - y[i]) * K - v[i] * C) * h; y[i] += v[i] * h;
+        lv[i] += ((liftTarget - lift[i]) * K - lv[i] * C) * h; lift[i] += lv[i] * h;
+      }
+      rises[i].style.transform = `translateY(${(y[i] - lift[i]).toFixed(2)}px) translateZ(${(lift[i] * .35).toFixed(2)}px) rotateX(${(-lv[i] * .012).toFixed(3)}deg)`;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+buildBooks();
+initHeroMotion();
+
+/* ---------- boot ---------- */
+(async function boot(){
+  const legacy = localStorage.getItem(LEGACY_KEY);
+  if (legacy) {
+    try {
+      const old = JSON.parse(legacy);
+      if (old.users?.length) {
+        const r = await api("/api/migrate", old).catch(() => null);
+        if (r?.migrated) { toast("Данные из браузера перенесены на сервер"); localStorage.removeItem(LEGACY_KEY); }
+      } else localStorage.removeItem(LEGACY_KEY);
+    } catch(e){ localStorage.removeItem(LEGACY_KEY); }
+  }
+  if (token) {
+    try { await refresh(); go("app"); return; } catch(e){ setToken(null); }
+  }
+  go("landing");
+})();
+</script>
+</body>
+</html>
