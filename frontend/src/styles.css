@@ -74,23 +74,29 @@ svg{display:block}
 .hero-feats svg{width:1.05vw;height:1.05vw;min-width:13px;min-height:13px;stroke:var(--gold);stroke-width:1.5;fill:none}
 
 /* ---- books ---- */
-#books{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:1600px}
-.bookw{position:absolute;width:var(--bw);height:var(--bh);transform-style:preserve-3d}
-.brise{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+#books{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:1200px}
+.bookw{position:absolute;width:var(--bw);height:var(--bh);transform-style:preserve-3d;
+  outline:1px solid transparent;backface-visibility:hidden}
+/* will-change ставится в JS только на время движения пружины и снимается в покое */
+.brise{width:100%;height:100%;transform-style:preserve-3d}
 /* размеры книг = экранные 1x: растер композитного слоя совпадает с экранным масштабом */
 .b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
 .bface{position:absolute;backface-visibility:hidden}
 .f-cover{inset:0;transform:translateZ(calc(var(--d)/2));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
-.f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px}
+/* без border-radius: скругления ломают точный стык граней translateZ(±d/2)/rotateY(±90deg) */
+.f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2))}
 .f-spine{width:var(--d2);height:100%;left:50%;top:0;margin-left:calc(var(--d2)/-2);
-  transform:rotateY(-90deg) translateZ(calc(var(--bw2)/2));border-radius:4px}
+  transform:rotateY(-90deg) translateZ(calc(var(--bw2)/2))}
 .f-pages{width:var(--d2);height:calc(100% - 6px);left:50%;top:3px;margin-left:calc(var(--d2)/-2);
   transform:rotateY(90deg) translateZ(calc(var(--bw2)/2 - 2px));
   background:repeating-linear-gradient(90deg,#efe7d6 0 1px,#e3dac6 1px 2px)}
 .f-top{width:calc(100% - 4px);height:var(--d2);left:2px;top:50%;margin-top:calc(var(--d2)/-2);
   transform:rotateX(90deg) translateZ(calc(var(--bh2)/2 - 2px));
   background:repeating-linear-gradient(0deg,#efe7d6 0 1px,#e3dac6 1px 2px)}
+/* 2x-враппер только для содержимого обложки: плоский, растер в 2 раза мельнее экранного */
+.cover2x{position:absolute;left:0;top:0;width:calc(var(--bw2)*2);height:calc(var(--bh2)*2);
+  transform:scale(.5);transform-origin:0 0}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
   padding:9% 8%;overflow:hidden;text-rendering:optimizeLegibility}
 .cover svg{shape-rendering:geometricPrecision}

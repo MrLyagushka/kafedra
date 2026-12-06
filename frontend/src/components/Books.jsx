@@ -49,6 +49,12 @@ function shade(hex, k) {
   return `rgb(${r},${g},${b})`;
 }
 
+// целые px вместо calc(vw/vh); measure() пересчитывает на resize
+const bookXY = (i) => [
+  Math.round(window.innerWidth * (0.84 - i * 0.06)),
+  Math.round(window.innerHeight * (0.63 - i * 0.0105)),
+];
+
 export default function Books() {
   const wrapRef = useRef(null);
 
@@ -62,13 +68,19 @@ export default function Books() {
     const coarse = matchMedia("(pointer: coarse)").matches;
     let centers = [];
     function measure() {
+      // целые (чётные) px: половины граней translateZ(±d/2) и 2x-враппер ложатся в пиксельную сетку
+      const bw = Math.floor(Math.min(185, Math.max(88, window.innerWidth * 0.12)) / 2) * 2;
+      const bh = Math.round((bw * 1.5) / 2) * 2;
+      const d = Math.round((bw * 0.16) / 2) * 2;
       const s = document.documentElement.style;
-      s.setProperty("--bw", "clamp(88px, 12vw, 185px)");
-      s.setProperty("--bh", "calc(var(--bw) * 1.5)");
-      s.setProperty("--d", "calc(var(--bw) * .16)");
+      s.setProperty("--bw", `${bw}px`);
+      s.setProperty("--bh", `${bh}px`);
+      s.setProperty("--d", `${d}px`);
       s.setProperty("--bw2", "var(--bw)");
       s.setProperty("--bh2", "var(--bh)");
       s.setProperty("--d2", "var(--d)");
+      s.setProperty("--cw2", `${2 * bw}px`); // 2x ширина для шрифтов обложки (cover2x scale .5)
+      wrappers.forEach((w, i) => { const [x, y0] = bookXY(i); w.style.left = `${x}px`; w.style.top = `${y0}px`; });
       centers = wrappers.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     }
     measure();
@@ -79,6 +91,9 @@ export default function Books() {
     const v = new Float64Array(N);
     const lift = new Float64Array(N);
     const lv = new Float64Array(N);
+    const rest = new Int16Array(N); // кадры покоя подряд
+    const wc = new Uint8Array(N); // will-change сейчас выставлен
+    const lastTy = new Int32Array(N).fill(0x7fffffff);
     let mx = -9999, my = -9999, lastMove = -9999;
     const onMove = (e) => { mx = e.clientX; my = e.clientY; lastMove = performance.now(); };
     const onLeave = () => { mx = my = -9999; };
@@ -112,7 +127,13 @@ export default function Books() {
           v[i] += ((introTarget - y[i]) * K - v[i] * C) * h; y[i] += v[i] * h;
           lv[i] += ((liftTarget - lift[i]) * K - lv[i] * C) * h; lift[i] += lv[i] * h;
         }
-        rises[i].style.transform = `translateY(${(y[i] - lift[i]).toFixed(2)}px)`;
+        const ty = Math.round(y[i] - lift[i]);
+        if (ty !== lastTy[i]) { lastTy[i] = ty; rises[i].style.transform = `translateY(${ty}px)`; }
+        // rAF-пружина без CSS-transition (transitionend не наступает), поэтому will-change
+        // снимаем по факту покоя: скорости ниже eps несколько кадров подряд.
+        if (Math.abs(v[i]) + Math.abs(lv[i]) < 0.5) rest[i]++; else rest[i] = 0;
+        const need = rest[i] < 8 ? 1 : 0;
+        if (need !== wc[i]) { wc[i] = need; rises[i].style.willChange = need ? "transform" : "auto"; }
       }
     }
     raf = requestAnimationFrame(frame);
@@ -128,22 +149,25 @@ export default function Books() {
   return (
     <div id="books" aria-hidden="true" ref={wrapRef}>
       {BOOKS.map((b, i) => {
-        const fs = `calc(var(--bw2) * ${b.t.length > 13 ? 0.125 : 0.155})`;
+        const fs = `calc(var(--cw2) * ${b.t.length > 13 ? 0.125 : 0.155})`;
+        const [x0, y0] = bookXY(i);
         return (
           <div className="bookw" data-i={i} key={i}
-            style={{ left: `calc(84vw - ${i * 6}vw)`, top: `calc(63vh - ${i * 1.05}vh)`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
+            style={{ left: `${x0}px`, top: `${y0}px`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
             <div className="brise"><div className="b3d">
               <div className="bface f-pages"></div>
               <div className="bface f-top"></div>
               <div className="bface f-spine" style={{ background: shade(b.bg, 0.62) }}></div>
               <div className="bface f-back" style={{ background: shade(b.bg, 0.5) }}></div>
               <div className="bface f-cover" style={{ background: b.bg, color: b.fg }}>
-                <div className="cover">
-                  <div className="deco" dangerouslySetInnerHTML={{ __html: decoSVG(b.deco, b.fg) }}></div>
-                  <div className="cs" style={{ fontSize: "calc(var(--bw2)*.052)", opacity: 0.85 }}>Кафедра · курс</div>
-                  <div>
-                    <div className="ct" style={{ fontSize: fs }}>{b.t}</div>
-                    <div className="ca" style={{ fontSize: "calc(var(--bw2)*.055)", opacity: 0.75, marginTop: "6%" }}>{b.s}</div>
+                <div className="cover2x">
+                  <div className="cover">
+                    <div className="deco" dangerouslySetInnerHTML={{ __html: decoSVG(b.deco, b.fg) }}></div>
+                    <div className="cs" style={{ fontSize: "calc(var(--cw2)*.052)", opacity: 0.85 }}>Кафедра · курс</div>
+                    <div>
+                      <div className="ct" style={{ fontSize: fs }}>{b.t}</div>
+                      <div className="ca" style={{ fontSize: "calc(var(--cw2)*.055)", opacity: 0.75, marginTop: "6%" }}>{b.s}</div>
+                    </div>
                   </div>
                 </div>
               </div>
