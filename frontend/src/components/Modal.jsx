@@ -493,6 +493,51 @@ function PaidModal({ courseId, studentId }) {
   );
 }
 
+/* ---------- настройки: личные данные ---------- */
+function ProfileModal() {
+  const u = me();
+  const [pwOpen, setPwOpen] = useState(false);
+  if (!u) return null;
+  async function onSubmit(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const fd = new FormData(f);
+    const get = (k) => String(fd.get(k) || "").trim();
+    const raw = (k) => String(fd.get(k) || "");
+    const body = { name: get("name"), email: get("email") };
+    if (pwOpen) {
+      const cur = raw("currentPassword"), nw = raw("newPassword");
+      if (cur || nw) {
+        if (!nw) { toast("Укажите новый пароль", true); return; }
+        body.currentPassword = cur; body.newPassword = nw;
+      }
+    }
+    try {
+      await api("/api/profile", body);
+      closeModal(); await refresh(); toast("Данные сохранены");
+    } catch (err) { toast(err.message, true); }
+  }
+  return (
+    <>
+      <ModalHead title="Настройки" sub="Личные данные и пароль. Роль изменить нельзя." />
+      <form data-form="profile" onSubmit={onSubmit}>
+        <div className="field"><label htmlFor="p-name">Имя</label><input id="p-name" name="name" required maxLength={80} defaultValue={u.name} /></div>
+        <div className="field"><label htmlFor="p-email">Email</label><input id="p-email" name="email" type="email" required maxLength={120} defaultValue={u.email} /></div>
+        <div className="field"><label htmlFor="p-role">Роль</label><input id="p-role" value={u.role === "tutor" ? "Репетитор" : "Ученик"} readOnly disabled /><div className="hint">Роль фиксируется при регистрации и не меняется.</div></div>
+        <button type="button" className="btn btn-ghost btn-sm" data-action="toggle-password" onClick={(e) => {
+          if (pwOpen) { const f = e.currentTarget.form; f.querySelector("#p-current").value = ""; f.querySelector("#p-new").value = ""; }
+          setPwOpen((v) => !v);
+        }}>{pwOpen ? "Скрыть смену пароля" : "Сменить пароль"}</button>
+        <div id="pw-block" hidden={!pwOpen} style={{ marginTop: 12 }}>
+          <div className="field"><label htmlFor="p-current">Текущий пароль</label><input id="p-current" name="currentPassword" type="password" autoComplete="current-password" /></div>
+          <div className="field"><label htmlFor="p-new">Новый пароль</label><input id="p-new" name="newPassword" type="password" minLength={6} autoComplete="new-password" /><div className="hint">Минимум 6 символов. После смены пароля текущая сессия остаётся активной.</div></div>
+        </div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit" data-action="save-profile"><Ic name="check" /> Сохранить</button></div>
+      </form>
+    </>
+  );
+}
+
 /* ---------- root ---------- */
 function renderModal() {
   switch (modal.kind) {
@@ -505,6 +550,7 @@ function renderModal() {
     case "hw-detail": return <HwDetailModal hwId={modal.hwId} />;
     case "hw-submit": return <HwSubmitModal hwId={modal.hwId} />;
     case "paid": return <PaidModal courseId={modal.courseId} studentId={modal.studentId} />;
+    case "profile": return <ProfileModal />;
     default: return null;
   }
 }

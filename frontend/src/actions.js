@@ -37,6 +37,7 @@ export function openCourse(id) {
 }
 export const setTab = (t) => { state.tab = t; emit(); };
 export const toggleBell = () => { state.bellOpen = !state.bellOpen; emit(); };
+export const openSettings = () => { state.bellOpen = false; openModal("profile"); };
 
 export async function readAll() {
   await api("/api/notifications/read", { all: true }).catch((err) => toast(err.message, true));

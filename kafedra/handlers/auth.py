@@ -3,7 +3,7 @@ import json
 import re
 
 from ..auth import check_pass, hash_pass, needs_rehash, new_session
-from ..helpers import ApiError, notify, now_ms, uid
+from ..helpers import ApiError, notify, now_ms, pub_user, uid
 from ..state import seed_demo
 
 
@@ -49,6 +49,47 @@ def logout(ctx):
     h = ctx.headers.get("Authorization") or ""
     ctx.c.execute("DELETE FROM sessions WHERE token=? AND user_id=?", (h[7:], user["id"]))
     return {"ok": True}
+
+
+def profile(ctx):
+    """Личные данные: имя, email, смена пароля (с подтверждением текущего).
+
+    Все поля необязательные, но нужно хотя бы одно. Роль не меняется:
+    передача role, отличной от текущей, — ошибка. Сессия остаётся валидной.
+    """
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    if "role" in b and b.get("role") != user["role"]:
+        raise ApiError("Роль изменить нельзя")
+    name = str(b.get("name") or "").strip() if "name" in b else None
+    email = str(b.get("email") or "").strip().lower() if "email" in b else None
+    new_pw = str(b.get("newPassword") or "")
+    if name is None and email is None and not new_pw:
+        raise ApiError("Нет данных для изменения")
+    if name is not None and len(name) < 2:
+        raise ApiError("Укажите имя и фамилию")
+    if email is not None:
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise ApiError("Некорректный email")
+        if c.execute("SELECT 1 FROM users WHERE lower(email)=? AND id<>?",
+                     (email, user["id"])).fetchone():
+            raise ApiError("Этот email уже занят другим пользователем")
+    if new_pw:
+        if not check_pass(str(b.get("currentPassword") or ""), user["pass"]):
+            raise ApiError("Текущий пароль указан неверно")
+        if len(new_pw) < 6:
+            raise ApiError("Пароль — минимум 6 символов")
+    sets, vals = [], []
+    if name is not None:
+        sets.append("name=?"); vals.append(name)
+    if email is not None:
+        sets.append("email=?"); vals.append(email)
+    if new_pw:
+        sets.append("pass=?"); vals.append(hash_pass(new_pw))
+    vals.append(user["id"])
+    c.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", vals)
+    row = c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+    return {"ok": True, "user": pub_user(row)}
 
 
 def demo(ctx):

@@ -12,6 +12,7 @@ ROUTES = {
     ("POST", "/api/register"): auth.register,
     ("POST", "/api/login"): auth.login,
     ("POST", "/api/logout"): auth.logout,
+    ("POST", "/api/profile"): auth.profile,
     ("POST", "/api/demo"): auth.demo,
     ("POST", "/api/migrate"): auth.migrate,
     ("GET", "/api/state"): state.get_state,

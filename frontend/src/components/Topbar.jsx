@@ -2,7 +2,7 @@ import React from "react";
 import { Ic } from "../icons.jsx";
 import { db, state, useStore } from "../store.js";
 import { relTime, initials } from "../utils.js";
-import { dash, openCalendar, toggleBell, readAll, openNotif, enableNotifs, logout } from "../actions.js";
+import { dash, openCalendar, toggleBell, readAll, openNotif, enableNotifs, openSettings, logout } from "../actions.js";
 
 function Bell({ u }) {
   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
@@ -37,6 +37,7 @@ export default function Topbar({ u }) {
         {state.bellOpen ? <Bell u={u} /> : null}
       </div>
       <div className="userchip"><span className="avatar">{initials(u.name)}</span><span className="uname">{u.name}</span></div>
+      <button className="iconbtn" data-action="settings" aria-label="Настройки" onClick={openSettings}><Ic name="settings" /></button>
       <button className="iconbtn" data-action="logout" aria-label="Выйти" onClick={logout}><Ic name="logout" /></button>
     </header>
   );
