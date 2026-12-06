@@ -78,7 +78,7 @@ svg{display:block}
 .bookw{position:absolute;width:var(--bw);height:var(--bh);transform-style:preserve-3d}
 .brise{width:100%;height:100%;transform-style:preserve-3d}
 /* книги рисуются в 2x и уменьшаются вдвое: растер 3D-слоя не пикселит при наклоне и волне */
-.bscale{width:var(--bw2);height:var(--bh2);transform:scale(.5);transform-origin:0 0;transform-style:preserve-3d}
+.bscale{width:var(--bw2);height:var(--bh2);transform:scale(.5);transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
 .b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
 .bface{position:absolute;backface-visibility:hidden}
 .f-cover{inset:0;transform:translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px;overflow:hidden;
