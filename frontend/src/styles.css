@@ -197,7 +197,7 @@ button.card:hover{border-color:rgba(201,180,143,.5);transform:translateY(-2px)}
 .gradechip{font:500 15px/1 var(--serif);color:var(--green);border:1px solid rgba(95,211,154,.4);border-radius:8px;padding:6px 10px;flex:none}
 
 .empty{border:1px dashed var(--line2);border-radius:var(--r);padding:44px 24px;text-align:center;color:var(--mut)}
-.empty svg{width:30px;height:30px;stroke:var(--gold);stroke-width:1.4;fill:none;margin:0 auto 14px;opacity:.8}
+.empty>svg{width:30px;height:30px;stroke:var(--gold);stroke-width:1.4;fill:none;margin:0 auto 14px;opacity:.8}
 .empty .t{font-size:14.5px;font-weight:600;color:var(--txt);margin-bottom:6px}
 .empty .d{font-size:13px;max-width:44ch;margin:0 auto;line-height:1.55}
 
