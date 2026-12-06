@@ -1,0 +1,186 @@
+"""Общие утилиты: ошибки, валидация, файлы, версии сдач, уведомления."""
+import base64
+import datetime
+import json
+import os
+import re
+import secrets
+import time
+
+
+class ApiError(Exception):
+    """Ошибка API → JSON {"error": ...} с HTTP-кодом code."""
+
+    def __init__(self, msg, code=400):
+        super().__init__(msg)
+        self.code = code
+
+
+class RawResponse:
+    """Не-JSON ответ (например, скачивание файла): тело + заголовки."""
+
+    def __init__(self, data, ctype, headers=None):
+        self.data = data
+        self.ctype = ctype
+        self.headers = headers or {}
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def uid():
+    return secrets.token_hex(5) + format(now_ms(), "x")[-4:]
+
+
+# ---------- валидация на границе API ----------
+_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_TIME_RE = re.compile(r"\d{2}:\d{2}")
+
+
+def valid_date(s):
+    """Календарно-валидная дата YYYY-MM-DD (regex + fromisoformat)."""
+    if not _DATE_RE.fullmatch(s):
+        return False
+    try:
+        datetime.date.fromisoformat(s)
+        return True
+    except ValueError:
+        return False
+
+
+def valid_time(s):
+    """Валидное время HH:MM (regex + проверка диапазона часов/минут)."""
+    if not _TIME_RE.fullmatch(s):
+        return False
+    try:
+        datetime.time.fromisoformat(s)
+        return True
+    except ValueError:
+        return False
+
+
+def to_int(value, error="Некорректное число"):
+    """int(value) с ApiError(400) вместо TypeError/ValueError (500)."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise ApiError(error)
+
+
+# ---------- пользователи / курсы ----------
+def pub_user(r):
+    return {"id": r["id"], "name": r["name"], "email": r["email"],
+            "role": r["role"], "createdAt": r["created_at"]}
+
+
+def course_or_404(c, cid, user=None, tutor_only=False):
+    course = c.execute("SELECT * FROM courses WHERE id=?", (cid,)).fetchone()
+    if not course:
+        raise ApiError("Курс не найден", 404)
+    if tutor_only and course["tutor_id"] != user["id"]:
+        raise ApiError("Это курс другого репетитора", 403)
+    return course
+
+
+def enrolled(c, cid, sid):
+    return c.execute("SELECT 1 FROM enrollments WHERE course_id=? AND student_id=?",
+                     (cid, sid)).fetchone()
+
+
+# ---------- уведомления ----------
+def notify(c, user_id, text, kind="info", link=None):
+    if not user_id:
+        return
+    c.execute("INSERT INTO notifications VALUES(?,?,?,?,?,?,?)",
+              (uid(), user_id, text, kind, 0, now_ms(),
+               json.dumps(link) if link else None))
+
+
+# ---------- файлы ----------
+MAX_FILES = 5
+MAX_FILE_SIZE = 10 * 1024 * 1024
+
+
+def file_meta(c, owner_type, owner_id):
+    return [{"id": r["id"], "name": r["name"], "size": r["size"], "mime": r["mime"]}
+            for r in c.execute(
+                "SELECT id,name,size,mime FROM files WHERE owner_type=? AND owner_id=? ORDER BY uploaded_at",
+                (owner_type, owner_id))]
+
+
+def save_files(c, owner_type, owner_id, uploader, items):
+    items = items or []
+    existing = c.execute("SELECT COUNT(*) FROM files WHERE owner_type=? AND owner_id=?",
+                         (owner_type, owner_id)).fetchone()[0]
+    if existing + len(items) > MAX_FILES:
+        raise ApiError(f"Не больше {MAX_FILES} файлов")
+    for it in items:
+        name = os.path.basename(str(it.get("name") or "file"))[:120]
+        try:
+            data = base64.b64decode(str(it.get("data") or ""), validate=True)
+        except Exception:
+            raise ApiError(f"Некорректные данные файла «{name}»")
+        if not data:
+            raise ApiError(f"Пустой файл «{name}»")
+        if len(data) > MAX_FILE_SIZE:
+            raise ApiError(f"Файл «{name}» больше 10 МБ")
+        c.execute("INSERT INTO files VALUES(?,?,?,?,?,?,?,?,?)",
+                  (uid(), owner_type, owner_id, name,
+                   str(it.get("mime") or "application/octet-stream"),
+                   len(data), data, uploader, now_ms()))
+
+
+# ---------- версии сдач ----------
+def sub_versions(c, sub):
+    rows = c.execute("SELECT * FROM submission_versions WHERE sub_id=? ORDER BY idx",
+                     (sub["id"],)).fetchall()
+    if rows:
+        return [{"idx": r["idx"], "text": r["text"], "createdAt": r["created_at"],
+                 "grade": r["grade"], "comment": r["comment"],
+                 "files": json.loads(r["files"])} for r in rows]
+    return [{"idx": 1, "text": sub["text"], "createdAt": sub["submitted_at"],
+             "grade": sub["grade"], "comment": sub["comment"],
+             "files": [f["name"] for f in file_meta(c, "submission", sub["id"])]}]
+
+
+def ensure_baseline_version(c, sub):
+    if c.execute("SELECT 1 FROM submission_versions WHERE sub_id=?", (sub["id"],)).fetchone():
+        return
+    names = [f["name"] for f in file_meta(c, "submission", sub["id"])]
+    c.execute("INSERT INTO submission_versions VALUES(?,?,?,?,?,?,?,?)",
+              (uid(), sub["id"], 1, sub["text"], sub["submitted_at"], sub["grade"],
+               sub["comment"], json.dumps(names, ensure_ascii=False)))
+
+
+# ---------- напоминания ----------
+def fmt_dt(date_s, time_s):
+    d = datetime.date.fromisoformat(date_s)
+    months = ["янв", "фев", "мар", "апр", "мая", "июн",
+              "июл", "авг", "сен", "окт", "ноя", "дек"]
+    return f"{d.day} {months[d.month - 1]} в {time_s}"
+
+
+def run_reminders(c):
+    now = datetime.datetime.now()
+    rows = c.execute("SELECT * FROM lessons WHERE reminded=0").fetchall()
+    for l in rows:
+        try:
+            t = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
+        except ValueError:
+            continue
+        delta = (t - now).total_seconds()
+        if 0 < delta <= 86400:
+            c.execute("UPDATE lessons SET reminded=1 WHERE id=?", (l["id"],))
+            course = c.execute("SELECT * FROM courses WHERE id=?", (l["course_id"],)).fetchone()
+            if not course:
+                continue
+            student = c.execute("SELECT * FROM users WHERE id=?", (l["student_id"],)).fetchone()
+            when = fmt_dt(l["date"], l["time"])
+            link = {"courseId": course["id"], "tab": "schedule"}
+            notify(c, l["student_id"],
+                   f"Напоминание: занятие «{l['topic']}» по курсу «{course['title']}» — {when}.",
+                   "lesson", link)
+            notify(c, course["tutor_id"],
+                   f"Скоро занятие с учеником {student['name'] if student else ''}: «{l['topic']}», {when}.",
+                   "lesson", link)

@@ -1,0 +1,107 @@
+"""Занятия: создание (в т.ч. серии), перенос, удаление."""
+import datetime
+
+from ..helpers import (ApiError, course_or_404, enrolled, fmt_dt, notify,
+                       to_int, uid, valid_date, valid_time)
+
+
+def create_lessons(ctx):
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    course = course_or_404(c, b.get("courseId"), user, tutor_only=True)
+    sid = b.get("studentId")
+    if not enrolled(c, course["id"], sid):
+        raise ApiError("Ученик не подключён к курсу")
+    date, tm, topic = str(b.get("date") or ""), str(b.get("time") or ""), str(b.get("topic") or "").strip()
+    if not valid_date(date) or not valid_time(tm):
+        raise ApiError("Укажите дату и время занятия")
+    d0 = datetime.date.fromisoformat(date)
+    series = b.get("series") or {}
+    count = to_int(series.get("count") or 1, "Некорректное число занятий")
+    until = series.get("until") or None
+    topics = [str(t).strip()[:100] for t in (series.get("topics") or []) if str(t).strip()]
+    if not topic and not topics:
+        raise ApiError("Укажите тему занятия или список тем серии")
+    if not topic:
+        topic = topics[0]
+    slots = {}
+    for it in (series.get("weekdays") or []):
+        wd, wtm = it.get("weekday"), str(it.get("time") or "")
+        if not isinstance(wd, int) or not 0 <= wd <= 6 or not valid_time(wtm):
+            raise ApiError("Некорректный день недели или время")
+        slots[wd] = wtm
+    if series and not slots:
+        raise ApiError("Выберите хотя бы один день недели")
+    if not 1 <= count <= 60:
+        raise ApiError("Число занятий в серии — от 1 до 60")
+    if until and not valid_date(until):
+        raise ApiError("Некорректная дата окончания серии")
+    duration = to_int(b.get("duration") or 60, "Некорректная длительность")
+    made = []
+    series_id = uid() if slots else None
+    d = d0
+    for _ in range(732):
+        if len(made) >= (count if slots else 1):
+            break
+        if until and d.isoformat() > until:
+            break
+        if not slots or d.weekday() in slots:
+            t = slots[d.weekday()] if slots else tm
+            tp = topics[len(made) % len(topics)] if topics else topic
+            lid = uid()
+            c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded,series_id,series_idx) VALUES(?,?,?,?,?,?,?,0,?,?)",
+                      (lid, course["id"], sid, d.isoformat(), t, duration, tp, series_id, len(made)))
+            made.append((lid, d.isoformat(), t, tp))
+        d += datetime.timedelta(days=1)
+    if not made:
+        raise ApiError("Серия не содержит занятий — проверьте дни недели и дату окончания")
+    link = {"courseId": course["id"], "tab": "schedule"}
+    if len(made) == 1:
+        notify(c, sid, f"Назначено занятие по курсу «{course['title']}»: «{made[0][3]}» — {fmt_dt(made[0][1], made[0][2])}.", "lesson", link)
+    else:
+        notify(c, sid, f"Назначена серия из {len(made)} занятий по курсу «{course['title']}» с {fmt_dt(made[0][1], made[0][2])}.", "lesson", link)
+    return {"ok": True, "id": made[0][0], "count": len(made)}
+
+
+def edit_lesson(ctx):
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    l = c.execute("SELECT * FROM lessons WHERE id=?", (str(b.get("id") or ""),)).fetchone()
+    if not l:
+        raise ApiError("Занятие не найдено", 404)
+    course = course_or_404(c, l["course_id"], user, tutor_only=True)
+    date, tm = str(b.get("date") or ""), str(b.get("time") or "")
+    topic = str(b.get("topic") or "").strip()
+    if not valid_date(date) or not valid_time(tm) or not topic:
+        raise ApiError("Укажите дату, время и тему занятия")
+    dur = to_int(b.get("duration") or l["duration"], "Некорректная длительность")
+    targets = [l]
+    if b.get("scope") == "chain" and l["series_id"]:
+        targets = c.execute("SELECT * FROM lessons WHERE series_id=? AND series_idx>=? ORDER BY series_idx",
+                            (l["series_id"], l["series_idx"])).fetchall()
+    delta = (datetime.datetime.fromisoformat(f"{date}T{tm}")
+             - datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}"))
+    for r in targets:
+        nd = datetime.datetime.fromisoformat(f"{r['date']}T{r['time']}") + delta
+        c.execute("UPDATE lessons SET date=?, time=?, duration=?, topic=?, reminded=0 WHERE id=?",
+                  (nd.date().isoformat(), nd.strftime("%H:%M"), dur, topic, r["id"]))
+    link = {"courseId": course["id"], "tab": "schedule"}
+    if len(targets) == 1:
+        notify(c, l["student_id"], f"Занятие по курсу «{course['title']}» перенесено: «{topic}» — {fmt_dt(date, tm)}.", "lesson", link)
+    else:
+        notify(c, l["student_id"], f"Серия занятий по курсу «{course['title']}» изменена: {len(targets)} шт. начиная с {fmt_dt(date, tm)}.", "lesson", link)
+    return {"ok": True, "count": len(targets)}
+
+
+def delete_lesson(ctx):
+    c = ctx.c
+    user = ctx.auth()
+    l = c.execute("SELECT * FROM lessons WHERE id=?", (ctx.params["id"],)).fetchone()
+    if not l:
+        raise ApiError("Занятие не найдено", 404)
+    course = course_or_404(c, l["course_id"], user, tutor_only=True)
+    c.execute("DELETE FROM lessons WHERE id=?", (l["id"],))
+    notify(c, l["student_id"],
+           f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отменено.",
+           "lesson", {"courseId": course["id"], "tab": "schedule"})
+    return {"ok": True}

@@ -8,8 +8,8 @@ install:
 	./deploy.sh $(DOMAIN)
 
 check:
-	python3 -m py_compile server.py
-	@echo "server.py: синтаксис OK"
+	python3 -m compileall -q server.py kafedra
+	@echo "server.py + kafedra/: синтаксис OK"
 
 help:
 	@echo "make run      — сервер в foreground"
