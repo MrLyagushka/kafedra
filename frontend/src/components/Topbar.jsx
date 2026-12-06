@@ -30,6 +30,7 @@ export default function Topbar({ u }) {
       <span className="rolechip tb-wide">{u.role === "tutor" ? "репетитор" : "ученик"}</span>
       <button className={"btn tb-wide " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
       {u.role === "tutor" ? <button className={"btn tb-wide " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
+      <button className={"btn tb-wide " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
       <span className="spacer"></span>
       {canNotify ? <button className="btn btn-ghost btn-sm tb-wide" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /><span className="uname">Включить уведомления</span></button> : null}
       <div className="bellwrap">
@@ -46,6 +47,7 @@ export default function Topbar({ u }) {
             <div className="tm-head"><span className="avatar">{initials(u.name)}</span><span className="tm-name">{u.name}</span><span className="rolechip">{u.role === "tutor" ? "репетитор" : "ученик"}</span></div>
             <button className={"btn " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
             {u.role === "tutor" ? <button className={"btn " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
+            <button className={"btn " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
             {canNotify ? <button className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
             <button className="btn btn-ghost btn-sm" data-action="settings" onClick={openSettings}><Ic name="settings" /> Настройки</button>
             <button className="btn btn-ghost btn-sm" data-action="logout" onClick={logout}><Ic name="logout" /> Выйти</button>
