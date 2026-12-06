@@ -1,0 +1,461 @@
+import React, { useState, useRef } from "react";
+import { Ic } from "../icons.jsx";
+import {
+  db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
+  courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf,
+} from "../store.js";
+import {
+  SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
+} from "../utils.js";
+import { featureStart, editLesson, delLesson } from "../actions.js";
+import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
+import { HistoryBlock } from "./Course.jsx";
+
+const lessonDT = (l) => new Date(`${l.date}T${l.time}:00`);
+
+/* ----------_FEATURE ---------- */
+function FeatureModal({ fkey }) {
+  const f = FEATURES[fkey];
+  return (
+    <>
+      <ModalHead title={f.t} sub="" />
+      <p style={{ fontSize: 14, lineHeight: 1.7, color: "var(--mut)" }}>{f.d}</p>
+      <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button><button className="btn btn-gold" data-action="feature-start" onClick={featureStart}>Создать аккаунт</button></div>
+    </>
+  );
+}
+
+/* ---------- COURSE ---------- */
+function CourseModal() {
+  async function onSubmit(e) {
+    e.preventDefault();
+    const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    try {
+      const j = await api("/api/courses", { title: get("title"), subject: get("subject"), desc: get("desc") });
+      closeModal(); await refresh();
+      state.view = "course"; state.courseId = j.courseId; state.tab = "students"; emit();
+      toast("Курс создан. Код приглашения: " + j.code);
+    } catch (err) { toast(err.message, true); }
+  }
+  return (
+    <>
+      <ModalHead title="Новый курс" sub="Ученики подключатся к нему по коду приглашения." />
+      <form data-form="course" onSubmit={onSubmit}>
+        <div className="field"><label htmlFor="c-title">Название курса</label><input id="c-title" name="title" required maxLength={80} placeholder="Математика ЕГЭ · профиль" /></div>
+        <div className="field"><label htmlFor="c-subject">Предмет</label><select id="c-subject" name="subject">{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="field"><label htmlFor="c-desc">Описание</label><textarea id="c-desc" name="desc" maxLength={400} placeholder="Для кого курс, формат занятий, цели"></textarea></div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit">Создать курс</button></div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- LESSON (new) ---------- */
+function LessonModal({ courseId, presetStudent, date, time }) {
+  const studs = enrolled(courseId);
+  const startWd = ((date ? new Date(date + "T00:00:00") : addDays(1)).getDay() + 6) % 7;
+  const [repeat, setRepeat] = useState(false);
+  const [wd, setWd] = useState(() => WD_FULL.map((_, i) => ({ on: i === startWd, time: time || "17:00" })));
+  const timeRef = useRef(null);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const get = (k) => String(new FormData(f).get(k) || "").trim();
+    try {
+      let series = null;
+      if (repeat) {
+        const weekdays = wd.map((w, i) => ({ weekday: i, time: w.time })).filter((_, i) => wd[i].on);
+        if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
+        series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
+      }
+      const j = await api("/api/lessons", { courseId: get("courseId"), studentId: get("studentId"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series });
+      closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
+    } catch (err) { toast(err.message, true); }
+  }
+
+  return (
+    <>
+      <ModalHead title="Назначить занятие" sub="Дата и время — любые, для конкретного ученика." />
+      <form data-form="lesson" onSubmit={onSubmit}>
+        <input type="hidden" name="courseId" value={courseId} />
+        <div className="field"><label htmlFor="l-student">Ученик</label><select id="l-student" name="studentId" defaultValue={presetStudent || studs[0]?.id}>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
+        <div className="frow">
+          <div className="field"><label htmlFor="l-date">Дата</label><input id="l-date" name="date" type="date" required min={dstr(new Date())} defaultValue={date || dstr(addDays(1))} /></div>
+          <div className="field"><label htmlFor="l-time">Время</label><input id="l-time" name="time" type="time" required defaultValue={time || "17:00"} ref={timeRef} /></div>
+        </div>
+        <div className="frow">
+          <div className="field"><label htmlFor="l-dur">Длительность</label><select id="l-dur" name="duration" defaultValue="60"><option value="45">45 минут</option><option value="60">60 минут</option><option value="90">90 минут</option><option value="120">120 минут</option></select></div>
+          <div className="field"><label htmlFor="l-topic">Тема занятия</label><input id="l-topic" name="topic" required={!repeat} maxLength={100} placeholder="Тригонометрия: уравнения" /></div>
+        </div>
+        <div className="field" style={{ marginBottom: 8 }}><label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}><input type="checkbox" id="l-repeat" style={{ width: 16, height: 16, accentColor: "var(--gold)" }} checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Повторять серией по дням недели</label></div>
+        <div id="series-block" hidden={!repeat}>
+          <div className="field"><label>Дни недели — в какие будут занятия</label>
+            <div className="wdpick">{WD_FULL.map((w, i) => (
+              <label className={"wdrow" + (wd[i].on ? " on" : "")} key={i}>
+                <input type="checkbox" className="wd-check" data-wd={i} checked={wd[i].on} onChange={(e) => {
+                  const on = e.target.checked;
+                  setWd((prev) => prev.map((x, j) => j === i ? { on, time: on ? (timeRef.current?.value || "17:00") : x.time } : x));
+                }} />
+                <span>{w}</span>
+                <input type="time" className="wd-time" value={wd[i].time} disabled={!wd[i].on} onChange={(e) => { const v = e.target.value; setWd((prev) => prev.map((x, j) => j === i ? { ...x, time: v } : x)); }} />
+              </label>
+            ))}</div>
+            <div className="hint">Серия начинается с даты выше и идёт по выбранным дням недели. У каждого дня своё время.</div>
+          </div>
+          <div className="frow">
+            <div className="field"><label htmlFor="l-count">Число занятий</label><input id="l-count" name="count" type="number" min={1} max={60} defaultValue={4} /></div>
+            <div className="field"><label htmlFor="l-until">Или до даты (необязательно)</label><input id="l-until" name="until" type="date" /></div>
+          </div>
+          <div className="field"><label htmlFor="l-topics">Чередование тем (по одной в строке, необязательно)</label><textarea id="l-topics" name="topics" style={{ minHeight: 64 }} placeholder={"Теория\nПрактика"}></textarea></div>
+          <div className="hint">Темы циклически чередуются из списка по всем занятиям серии.</div>
+        </div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="cal" /> Назначить</button></div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- LESSON view ---------- */
+function LessonViewModal({ lessonId }) {
+  const l = db.lessons.find((x) => x.id === lessonId);
+  if (!l) return null;
+  const c = courseById(l.courseId), s = userById(l.studentId);
+  const isTutor = me()?.role === "tutor";
+  const past = lessonDT(l) < new Date();
+  const chain = lessonChain(l);
+  return (
+    <>
+      <ModalHead title={l.topic} sub={`${c?.title || ""} · ${fmtDate(l.date)}`} />
+      <div className="subcard">
+        <div className="who"><span className="timechip">{l.time}</span><span className="t">{l.duration} минут</span>
+          {past ? <span className="status st-none">прошло</span> : <span className="status st-done">запланировано</span>}
+          {chain.length ? <span className="status st-wait">серия: {l.seriesIdx + 1} из {chain.length}</span> : null}</div>
+        <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · ученик: {s?.name || "—"}</div>
+      </div>
+      <div className="modal-actions">
+        {isTutor ? <button className="btn btn-ghost" data-action="edit-lesson" data-id={l.id} onClick={() => editLesson(l.id)}><Ic name="cal" /> Изменить</button> : null}
+        {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id)}><Ic name="trash" /> Отменить занятие</button> : null}
+        <button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button>
+      </div>
+    </>
+  );
+}
+
+/* ---------- LESSON edit ---------- */
+function LessonEditModal({ lessonId }) {
+  const l = db.lessons.find((x) => x.id === lessonId);
+  if (!l) return null;
+  const tail = lessonChain(l).filter((x) => x.seriesIdx >= l.seriesIdx);
+  const durs = [45, 60, 90, 120];
+  if (!durs.includes(l.duration)) durs.push(l.duration);
+  async function onSubmit(e) {
+    e.preventDefault();
+    const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    try {
+      const j = await api("/api/lessons/edit", { id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one" });
+      closeModal(); await refresh(); toast(j.count > 1 ? `Изменено занятий в цепочке: ${j.count}` : "Занятие изменено");
+    } catch (err) { toast(err.message, true); }
+  }
+  return (
+    <>
+      <ModalHead title="Изменить занятие" sub={l.topic} />
+      <form data-form="lesson-edit" onSubmit={onSubmit}>
+        <input type="hidden" name="id" value={l.id} />
+        <div className="frow">
+          <div className="field"><label htmlFor="le-date">Дата</label><input id="le-date" name="date" type="date" required defaultValue={l.date} /></div>
+          <div className="field"><label htmlFor="le-time">Время</label><input id="le-time" name="time" type="time" required defaultValue={l.time} /></div>
+        </div>
+        <div className="frow">
+          <div className="field"><label htmlFor="le-dur">Длительность</label><select id="le-dur" name="duration" defaultValue={l.duration}>{durs.map((d) => <option value={d} key={d}>{d} минут</option>)}</select></div>
+          <div className="field"><label htmlFor="le-topic">Тема занятия</label><input id="le-topic" name="topic" required maxLength={100} defaultValue={l.topic} /></div>
+        </div>
+        {tail.length > 1 ? (
+          <div className="field"><label htmlFor="le-scope">Применить изменения к</label>
+            <select id="le-scope" name="scope" defaultValue="one"><option value="one">Только этому занятию</option><option value="chain">Всей цепочке с этого занятия ({tail.length} шт.)</option></select>
+            <div className="hint">При переносе даты/времени остальные занятия цепочки сдвинутся на столько же; тема и длительность применятся ко всем выбранным.</div>
+          </div>
+        ) : null}
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="check" /> Сохранить</button></div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- HW new (text / test builder) ---------- */
+let qKeySeq = 0;
+function HwNewModal({ courseId }) {
+  const studs = enrolled(courseId);
+  const d = addDays(3);
+  const [kind, setKind] = useState("text");
+  const [qs, setQs] = useState([{ key: ++qKeySeq, qtype: "input", optCount: 2, correctIdx: 0 }]);
+  const qwrapRef = useRef(null);
+  const hFilesRef = useRef(null);
+
+  const addQuestion = () => {
+    if (qs.length >= 30) { toast("Не больше 30 вопросов", true); return; }
+    setQs((p) => [...p, { key: ++qKeySeq, qtype: "input", optCount: 2, correctIdx: 0 }]);
+  };
+  const delQuestion = (key) => {
+    if (qs.length <= 1) { toast("Нужен хотя бы один вопрос", true); return; }
+    setQs((p) => p.filter((q) => q.key !== key));
+  };
+  const setQ = (key, patch) => setQs((p) => p.map((q) => q.key === key ? { ...q, ...patch } : q));
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const get = (k) => String(new FormData(f).get(k) || "").trim();
+    try {
+      const hwKind = kind;
+      const questions = [];
+      if (hwKind === "test") {
+        for (const card of qwrapRef.current.querySelectorAll(".qcard")) {
+          const text = card.querySelector(".q-text").value.trim();
+          if (!text) continue;
+          const qtype = card.querySelector(".q-type").value;
+          const qfiles = await readFiles(card.querySelector(".q-files"));
+          if (qtype === "choice") {
+            const options = [...card.querySelectorAll(".q-opt")].map((i) => i.value.trim()).filter(Boolean);
+            const checked = card.querySelector('input[type="radio"]:checked');
+            questions.push({ text, qtype, options, correct: checked ? options[+checked.value] || "" : "", files: qfiles });
+          } else {
+            questions.push({ text, qtype, correct: card.querySelector(".q-correct").value.trim(), files: qfiles });
+          }
+        }
+      }
+      if (hwKind === "test" && !questions.length) { toast("Добавьте хотя бы один вопрос", true); return; }
+      const files = await readFiles(hFilesRef.current);
+      await api("/api/homeworks", { courseId: get("courseId"), title: get("title"), desc: get("desc"), due: get("due"), studentId: get("studentId") || null, kind: hwKind, questions, files, allowEdit: get("allowEdit") });
+      closeModal(); await refresh(); toast(hwKind === "test" ? "Тест выдан" : "Задание выдано");
+    } catch (err) { toast(err.message, true); }
+  }
+
+  return (
+    <>
+      <ModalHead title="Выдать домашнее задание" sub="Ученики получат уведомление в браузере и в кабинете." />
+      <form data-form="hw" onSubmit={onSubmit}>
+        <input type="hidden" name="courseId" value={courseId} />
+        <div className="field"><label htmlFor="h-title">Название</label><input id="h-title" name="title" required maxLength={100} placeholder="Вариант №7: задания 1–12" /></div>
+        <div className="frow">
+          <div className="field"><label htmlFor="h-kind">Формат</label><select id="h-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}><option value="text">Текстовое задание</option><option value="test">Тест с полями ответов</option></select></div>
+          <div className="field"><label htmlFor="h-due">Дедлайн</label><input id="h-due" name="due" type="datetime-local" required defaultValue={`${dstr(d)}T20:00`} /></div>
+        </div>
+        <div className="field"><label htmlFor="h-edit">Изменение ответа учеником</label><select id="h-edit" name="allowEdit" defaultValue="until_grade"><option value="until_grade">Можно изменять до оценки</option><option value="never">Запретить изменение</option><option value="always">Можно изменять всегда (после оценки тоже)</option></select></div>
+        <div className="field" id="desc-field" hidden={kind === "test"}><label htmlFor="h-desc">Задание</label><textarea id="h-desc" name="desc" maxLength={2000} required={kind === "text"} placeholder="Что нужно сделать, какие материалы использовать"></textarea></div>
+        <div className="field" id="qblock" hidden={kind !== "test"}>
+          <label>Вопросы — ученик введёт ответ в поле под каждым</label>
+          <div id="qwrap" ref={qwrapRef}>
+            {qs.map((q, n) => (
+              <div className="qcard" data-key={q.key} key={q.key}>
+                <div className="qrow"><span className="qnum">{n + 1}</span><input className="q-text" maxLength={500} placeholder="Вопрос" />
+                  <select className="q-type" aria-label="Тип вопроса" value={q.qtype} onChange={(e) => setQ(q.key, { qtype: e.target.value })}><option value="input">Ввод ответа</option><option value="choice">Выбор варианта</option></select>
+                  <button type="button" className="xbtn" data-action="del-question" aria-label="Удалить вопрос" onClick={() => delQuestion(q.key)}><Ic name="x" /></button></div>
+                <div className="q-input-block" hidden={q.qtype === "choice"}><input className="q-correct" maxLength={500} placeholder="Правильный ответ (необязательно — для автопроверки)" /></div>
+                <div className="q-choice-block" hidden={q.qtype !== "choice"}>
+                  <div className="q-opts">
+                    {Array.from({ length: q.optCount }, (_, i) => (
+                      <div className="qopt" key={i}>
+                        <input type="radio" name={`qc-${q.key}`} value={i} aria-label="Правильный вариант" checked={q.correctIdx === i} onChange={() => setQ(q.key, { correctIdx: i })} />
+                        <input className="q-opt" maxLength={300} placeholder="Вариант ответа" />
+                        <button type="button" className="xbtn" data-action="del-option" aria-label="Удалить вариант" onClick={() => {
+                          if (q.optCount <= 2) { toast("Нужно минимум 2 варианта", true); return; }
+                          setQ(q.key, { optCount: q.optCount - 1, correctIdx: Math.min(q.correctIdx, q.optCount - 2) });
+                        }}><Ic name="x" /></button>
+                      </div>
+                    ))}
+                  </div>
+                  <div><button type="button" className="btn btn-ghost btn-sm" data-action="add-option" onClick={() => {
+                    if (q.optCount >= 8) { toast("Не больше 8 вариантов", true); return; }
+                    setQ(q.key, { optCount: q.optCount + 1 });
+                  }}><Ic name="plus" /> Вариант</button></div>
+                  <div className="hint">Отметьте кружком правильный вариант</div>
+                </div>
+                <div className="qfiles"><div className="fielddrop"><input className="q-files" type="file" multiple aria-label="Файлы к вопросу (до 3)" /></div><div className="hint">Файлы к вопросу (до 3, 10 МБ каждый) — например, картинка условия</div></div>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" data-action="add-question" onClick={addQuestion}><Ic name="plus" /> Добавить вопрос</button>
+        </div>
+        <div className="frow">
+          <div className="field"><label htmlFor="h-for">Кому</label><select id="h-for" name="studentId" defaultValue=""><option value="">Всему курсу</option>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
+          <div className="field"><label>Материалы (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="h-files" type="file" multiple ref={hFilesRef} /></div></div>
+        </div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="send" /> Выдать</button></div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- HW detail (tutor review) ---------- */
+function GradeForm({ sub }) {
+  async function onSubmit(e) {
+    e.preventDefault();
+    const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    try {
+      await api("/api/grade", { subId: sub.id, grade: get("grade"), comment: get("comment") });
+      await refresh();
+      toast("Оценка выставлена");
+    } catch (err) { toast(err.message, true); }
+  }
+  return (
+    <form data-form="grade" className="gradeline" onSubmit={onSubmit}>
+      <input type="hidden" name="subId" value={sub.id} />
+      <div className="field"><label>Оценка</label><select name="grade" defaultValue="5"><option value="5">5 — отлично</option><option value="4">4 — хорошо</option><option value="3">3 — удовл.</option><option value="2">2 — плохо</option></select></div>
+      <div className="field" style={{ flex: 2 }}><label>Комментарий</label><input name="comment" maxLength={300} placeholder="Что получилось, что доработать" /></div>
+      <button className="btn btn-gold btn-sm" type="submit" style={{ marginBottom: 1 }}><Ic name="check" /> Оценить</button>
+    </form>
+  );
+}
+
+function HwDetailModal({ hwId }) {
+  const h = db.homeworks.find((x) => x.id === hwId);
+  if (!h) return null;
+  const c = courseById(h.courseId);
+  const targets = hwTargets(h);
+  const body = targets.map((s) => {
+    const sub = subFor(h.id, s.id);
+    if (!sub) {
+      const late = new Date(h.due) < new Date();
+      return <div className="subcard" key={s.id}><div className="who"><span className="avatar">{initials(s.name)}</span><span className="t">{s.name}</span><span className={"status " + (late ? "st-late" : "st-none")}>{late ? "Просрочено" : "Не сдано"}</span></div></div>;
+    }
+    const graded = sub.grade != null;
+    let answersHTML, autoLine = "";
+    if (h.kind === "test") {
+      let ans = {}; try { ans = JSON.parse(sub.text); } catch (e) { /* ignore */ }
+      const wc = h.questions.filter((q) => q.correct !== undefined);
+      if (wc.length) autoLine = ` · автопроверка ${wc.filter((q) => norm(ans[q.id]) === norm(q.correct)).length}/${wc.length}`;
+      answersHTML = h.questions.map((q, i) => {
+        const val = ans[q.id] || "";
+        const ok = q.correct !== undefined && val ? norm(val) === norm(q.correct) : null;
+        const badge = ok === null ? null : <span className={"status " + (ok ? "st-done" : "st-late") + " qbadge"}>{ok ? "верно" : "неверно"}</span>;
+        return (
+          <div className="qa" key={q.id}><div className="qt">{i + 1}. {q.text}{badge}</div>
+            {q.files?.length ? <div className="filelist" style={{ marginBottom: 6 }}>{q.files.map((f) => <FileDown f={f} key={f.id} />)}</div> : null}
+            <div className={"qv" + (val ? "" : " empty")}>{val || "нет ответа"}</div>
+            {q.correct !== undefined ? <div className="gmeta" style={{ marginTop: 4 }}>Правильный ответ: {q.correct}</div> : null}
+          </div>
+        );
+      });
+    } else answersHTML = <div className="answer">{sub.text}</div>;
+    return (
+      <div className="subcard" key={s.id}>
+        <div className="who"><span className="avatar">{initials(s.name)}</span><span className="t">{s.name}</span>
+          {graded ? <span className="gradechip">{sub.grade} / 5</span> : <span className="status st-wait">На проверке</span>}
+          {sub.edits > 0 ? <span className="status st-wait">изменён {sub.edits} {plural(sub.edits, "раз", "раза", "раз")}</span> : null}</div>
+        <div className="gmeta">Сдано {fmtDT(sub.submittedAt)}{autoLine}</div>
+        {answersHTML}
+        {sub.files?.length ? <div className="filelist" style={{ marginBottom: 12 }}>{sub.files.map((f) => <FileDown f={f} key={f.id} />)}</div> : null}
+        <HistoryBlock h={h} sub={sub} />
+        {graded ? (sub.comment ? <div className="commentbox">{sub.comment}</div> : <div className="gmeta">Без комментария</div>) : <GradeForm sub={sub} />}
+      </div>
+    );
+  });
+  const sub = `${c.title} · дедлайн ${fmtDT(h.due)} · ${h.studentId ? "индивидуальное задание" : "весь курс"}${h.kind === "test" ? ` · тест, ${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}` : ""}`;
+  return (
+    <>
+      <ModalHead title={h.title} sub={sub} />
+      {h.desc ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta" style={{ marginBottom: 6 }}>Задание</div><div style={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{h.desc}</div></div> : null}
+      {h.files?.length ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta">Материалы</div><div className="filelist">{h.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
+      {targets.length ? body : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
+      <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button></div>
+    </>
+  );
+}
+
+/* ---------- HW submit (student) ---------- */
+function HwSubmitModal({ hwId }) {
+  const h = db.homeworks.find((x) => x.id === hwId);
+  const u = me();
+  const [removed, setRemoved] = useState([]);
+  const sFilesRef = useRef(null);
+  if (!h || !u) return null;
+  const sub = subFor(h.id, u.id);
+  const late = new Date(h.due) < new Date();
+  let prev = {};
+  if (h.kind === "test" && sub) { try { prev = JSON.parse(sub.text); } catch (e) { /* ignore */ } }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const get = (k) => String(new FormData(f).get(k) || "").trim();
+    try {
+      let text;
+      if (h.kind === "test") {
+        const answers = {};
+        for (const q of h.questions) {
+          const v = q.qtype === "choice"
+            ? (f.querySelector(`input[name="ans-${q.id}"]:checked`)?.value || "")
+            : (f.querySelector(`input[data-q="${q.id}"]`)?.value || "").trim();
+          if (!v) { toast("Ответьте на все вопросы теста", true); return; }
+          answers[q.id] = v;
+        }
+        text = JSON.stringify(answers);
+      } else text = get("text");
+      const addFiles = await readFiles(sFilesRef.current);
+      await api("/api/submissions", { hwId: get("hwId"), text, addFiles, removeFileIds: removed });
+      closeModal(); await refresh(); toast("Работа отправлена репетитору");
+    } catch (err) { toast(err.message, true); }
+  }
+
+  const answersHTML = h.kind === "test"
+    ? h.questions.map((q, i) => {
+        let badge = null;
+        if (sub && q.correct !== undefined) {
+          const ok = norm(prev[q.id]) === norm(q.correct);
+          badge = <span className={"status " + (ok ? "st-done" : "st-late") + " qbadge"}>{ok ? "верно" : "неверно"}</span>;
+        }
+        const qfiles = q.files?.length ? <div className="filelist" style={{ marginBottom: 8 }}>{q.files.map((f) => <FileDown f={f} key={f.id} />)}</div> : null;
+        const field = q.qtype === "choice"
+          ? <div className="q-choice-block" style={{ marginTop: 0 }}>{q.options.map((o, j) => (
+              <label className="qopt" style={{ cursor: "pointer" }} key={j}><input type="radio" name={`ans-${q.id}`} value={o} required={j === 0} defaultChecked={prev[q.id] === o} /><span style={{ fontSize: 13.5, lineHeight: 1.4 }}>{o}</span></label>
+            ))}</div>
+          : <input name="ans" data-q={q.id} required maxLength={2000} defaultValue={prev[q.id] || ""} placeholder="Ваш ответ" />;
+        return <div className="field" key={q.id}><label>{i + 1}. {q.text}{badge}</label>{qfiles}{field}</div>;
+      })
+    : <div className="field"><label htmlFor="s-text">Ваш ответ</label><textarea id="s-text" name="text" required maxLength={8000} placeholder="Решение, ответы, ссылка на работу" defaultValue={sub?.text || ""}></textarea></div>;
+
+  const subLine = `Дедлайн ${fmtDT(h.due)}${late ? " · истёк — сдать всё равно можно" : ""}${h.kind === "test" ? " · тест" : ""}`;
+  const attachFiles = (sub?.files || []).filter((f) => !removed.includes(f.id));
+  return (
+    <>
+      <ModalHead title={h.title} sub={subLine} />
+      {sub?.grade != null ? <div className="notif-banner" style={{ marginBottom: 16 }}><Ic name="clock" /><div className="grow"><div className="t">Работа оценена: {sub.grade}/5</div><div className="d">После изменения ответа оценка сбросится, и работа уйдёт на повторную проверку.</div></div></div> : null}
+      {h.desc ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta" style={{ marginBottom: 6 }}>Задание</div><div style={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{h.desc}</div></div> : null}
+      {h.files?.length ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta">Материалы репетитора</div><div className="filelist">{h.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
+      <form data-form="submission" onSubmit={onSubmit}>
+        <input type="hidden" name="hwId" value={h.id} />
+        {answersHTML}
+        {sub && versionsOf(sub).length > 1 ? <div className="field"><label>История ответов</label><HistoryBlock h={h} sub={sub} /></div> : null}
+        {attachFiles.length ? <div className="field"><label>Прикреплённые файлы</label><div className="filelist" id="attach-list">{attachFiles.map((f) => <FileChip f={f} removable key={f.id} onRemove={() => setRemoved((p) => [...p, f.id])} />)}</div></div> : null}
+        <div className="field"><label>Прикрепить файлы (до 5, 10 МБ каждый)</label><div className="fielddrop"><input id="s-files" type="file" multiple ref={sFilesRef} /></div></div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="send" /> {sub ? "Обновить ответ" : "Сдать работу"}</button></div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- root ---------- */
+function renderModal() {
+  switch (modal.kind) {
+    case "feature": return <FeatureModal fkey={modal.key} />;
+    case "course": return <CourseModal />;
+    case "lesson": return <LessonModal courseId={modal.courseId} presetStudent={modal.presetStudent} date={modal.date} time={modal.time} />;
+    case "lesson-view": return <LessonViewModal lessonId={modal.lessonId} />;
+    case "lesson-edit": return <LessonEditModal lessonId={modal.lessonId} />;
+    case "hw-new": return <HwNewModal courseId={modal.courseId} />;
+    case "hw-detail": return <HwDetailModal hwId={modal.hwId} />;
+    case "hw-submit": return <HwSubmitModal hwId={modal.hwId} />;
+    default: return null;
+  }
+}
+
+export default function ModalRoot() {
+  useStore();
+  const open = modal !== null;
+  return (
+    <div id="modalroot" role="dialog" aria-modal="true" className={open ? "open" : ""} onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+      {open ? <div className={"modal" + (modalWide ? " wide" : "")}>{renderModal()}</div> : null}
+    </div>
+  );
+}
