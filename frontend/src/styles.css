@@ -169,9 +169,11 @@ button.card:hover{border-color:rgba(201,180,143,.5);transform:translateY(-2px)}
 .codepill button:hover{color:var(--txt)}
 .codepill svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7;fill:none}
 
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:24px 0 22px;overflow-x:auto}
+/* волосок фоном, а не border-bottom: отрицательный margin кнопок давал 1px вертикального overflow при overflow-x:auto */
+.tabs{display:flex;gap:4px;margin:24px 0 22px;overflow-x:auto;
+  background:linear-gradient(var(--line),var(--line)) left bottom/100% 1px no-repeat}
 .tabs button{background:none;border:0;color:var(--mut);font-size:13.5px;font-weight:500;padding:11px 16px;
-  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+  border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button:hover{color:var(--txt)}
 .tabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
 
