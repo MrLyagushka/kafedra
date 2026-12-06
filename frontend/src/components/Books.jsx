@@ -1,6 +1,7 @@
 /* HERO: ряд Blender-рендеров книг (scripts/gen_books.py) с волной от курсора (пружины).
-   CSS-грани заменены на <img> внутри .brise; motion сохранён из прежней CSS-версии. */
-import React, { useEffect, useRef } from "react";
+   CSS-грани заменены на <img> внутри .brise; motion сохранён из прежней CSS-версии.
+   Волна стартует после декода всех рендеров (таймаут 2с), до этого — шиммер-силуэты. */
+import React, { useEffect, useRef, useState } from "react";
 import boxes from "../assets/books/boxes.json";
 
 // bbox силуэта каждой книги в рендере — boxes.json (генерируется из альфы);
@@ -19,6 +20,7 @@ const bookXY = (i) => [
 
 export default function Books() {
   const wrapRef = useRef(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -50,7 +52,7 @@ export default function Books() {
     }
     measure();
     window.addEventListener("resize", measure);
-    if (reduced) { rises.forEach((r) => { r.style.transform = "none"; }); return () => window.removeEventListener("resize", measure); }
+    if (reduced) { rises.forEach((r) => { r.style.transform = "none"; }); setReady(true); return () => window.removeEventListener("resize", measure); }
 
     const y = new Float64Array(N).fill(window.innerHeight * 0.7);
     const v = new Float64Array(N);
@@ -58,7 +60,7 @@ export default function Books() {
     const lv = new Float64Array(N);
     const rest = new Int16Array(N); // кадры покоя подряд
     const wc = new Uint8Array(N); // will-change сейчас выставлен
-    const lastTy = new Int32Array(N).fill(0x7fffffff);
+    const lastTy = new Float64Array(N).fill(1e9);
     let mx = -9999, my = -9999, lastMove = -9999;
     const onMove = (e) => { mx = e.clientX; my = e.clientY; lastMove = performance.now(); };
     const onLeave = () => { mx = my = -9999; };
@@ -66,8 +68,8 @@ export default function Books() {
     window.addEventListener("pointerleave", onLeave);
     window.addEventListener("blur", onLeave);
 
-    const K = 70, C = 12.5, t0 = performance.now();
-    let prev = t0, raf = 0;
+    const K = 70, C = 12.5;
+    let t0 = 0, prev = 0, raf = 0;
     function frame(now) {
       raf = requestAnimationFrame(frame);
       const landing = document.getElementById("landing");
@@ -92,17 +94,28 @@ export default function Books() {
           v[i] += ((introTarget - y[i]) * K - v[i] * C) * h; y[i] += v[i] * h;
           lv[i] += ((liftTarget - lift[i]) * K - lv[i] * C) * h; lift[i] += lv[i] * h;
         }
-        const ty = Math.round(y[i] - lift[i]);
-        if (ty !== lastTy[i]) { lastTy[i] = ty; rises[i].style.transform = `translateY(${ty}px)`; }
         // rAF-пружина без CSS-transition (transitionend не наступает), поэтому will-change
         // снимаем по факту покоя: скорости ниже eps несколько кадров подряд.
         if (Math.abs(v[i]) + Math.abs(lv[i]) < 0.5) rest[i]++; else rest[i] = 0;
         const need = rest[i] < 8 ? 1 : 0;
+        // в движении дробные px (плавность), в покое — целые (чёткий растер)
+        const ty = need ? y[i] - lift[i] : Math.round(y[i] - lift[i]);
+        if (Math.abs(ty - lastTy[i]) > 0.05) { lastTy[i] = ty; rises[i].style.transform = `translateY(${ty.toFixed(2)}px)`; }
         if (need !== wc[i]) { wc[i] = need; rises[i].style.willChange = need ? "transform" : "auto"; }
       }
     }
-    raf = requestAnimationFrame(frame);
+    let begun = false, to = 0;
+    function begin() {
+      if (begun) return;
+      begun = true; clearTimeout(to);
+      t0 = prev = performance.now();
+      setReady(true);
+      raf = requestAnimationFrame(frame);
+    }
+    to = setTimeout(begin, 2000);
+    Promise.all([...wrap.querySelectorAll(".bimg")].map((im) => im.decode().catch(() => {}))).then(begin);
     return () => {
+      clearTimeout(to);
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", measure);
       window.removeEventListener("pointermove", onMove);
@@ -112,13 +125,14 @@ export default function Books() {
   }, []);
 
   return (
-    <div id="books" aria-hidden="true" ref={wrapRef}>
+    <div id="books" className={ready ? undefined : "loading"} aria-hidden="true" ref={wrapRef}>
       {IMGS.map((src, i) => {
         const [x0, y0] = bookXY(i);
         return (
           <div className="bookw" data-i={i} key={i}
             style={{ left: `${x0}px`, top: `${y0}px`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
-            <div className="brise"><img className="bimg" src={src} alt="" /></div>
+            <div className="bshim" />
+            <div className="brise"><img className="bimg" src={src} alt="" decoding="async" fetchpriority="low" /></div>
           </div>
         );
       })}

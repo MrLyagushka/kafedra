@@ -80,7 +80,14 @@ svg{display:block}
 /* will-change ставится в JS только на время движения пружины и снимается в покое */
 .brise{width:100%;height:100%;transform-style:preserve-3d}
 /* Blender-рендер книги (scripts/gen_books.py): размеры/offset целыми px ставит measure() */
-.bimg{position:absolute;pointer-events:none}
+.bimg{position:absolute;pointer-events:none;transition:opacity .25s ease}
+/* шиммер-силуэт на время загрузки/декода рендеров; волну стартует Books.jsx по готовности */
+.bshim{display:none;position:absolute;inset:0;border-radius:5px 3px 3px 5px;
+  background:linear-gradient(100deg,rgba(255,255,255,.05) 40%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.05) 60%);
+  background-size:200% 100%;animation:bshim 1.1s linear infinite}
+#books.loading .bshim{display:block}
+#books.loading .bimg{opacity:0}
+@keyframes bshim{from{background-position:180% 0}to{background-position:-80% 0}}
 
 /* ============ app shell ============ */
 #app{min-height:100vh;display:flex;flex-direction:column}
