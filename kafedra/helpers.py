@@ -216,3 +216,57 @@ def run_reminders(c):
             notify(c, course["tutor_id"],
                    f"Скоро занятие с учеником {student['name'] if student else ''}: «{l['topic']}», {when}.",
                    "lesson", link)
+
+
+# ---------- оплаченные занятия ----------
+def lessons_done(c, cid, sid):
+    """Пройденные занятия: дата/время в прошлом, без отметки cancelled/rescheduled."""
+    now = datetime.datetime.now()
+    n = 0
+    for l in c.execute(
+            "SELECT date,time FROM lessons WHERE course_id=? AND student_id=? AND status IS NULL",
+            (cid, sid)):
+        try:
+            t = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
+        except ValueError:
+            continue
+        if t <= now:
+            n += 1
+    return n
+
+
+def remaining_paid(c, en):
+    """Остаток оплаченных (paid − пройденные); None, если paid не задано."""
+    if en["paid"] is None:
+        return None
+    return en["paid"] - lessons_done(c, en["course_id"], en["student_id"])
+
+
+def run_paid_alerts(c):
+    """Уведомления при остатке ровно 3 и ровно 1 — однократно на порог.
+
+    Вызывается вместе с run_reminders на каждом /api/state. Высланные пороги
+    хранятся в enrollments.paid_alerts; при установке/изменении paid сбрасываются.
+    """
+    for en in c.execute("SELECT * FROM enrollments WHERE paid IS NOT NULL").fetchall():
+        rem = remaining_paid(c, en)
+        if rem not in (3, 1):
+            continue
+        sent = {s for s in (en["paid_alerts"] or "").split(",") if s}
+        if str(rem) in sent:
+            continue
+        course = c.execute("SELECT * FROM courses WHERE id=?", (en["course_id"],)).fetchone()
+        if not course:
+            continue
+        student = c.execute("SELECT * FROM users WHERE id=?", (en["student_id"],)).fetchone()
+        word = "оплаченное занятие" if rem == 1 else "оплаченных занятия"
+        link = {"courseId": course["id"], "tab": "schedule"}
+        notify(c, course["tutor_id"],
+               f"У ученика {student['name'] if student else ''} осталось {rem} {word} по курсу «{course['title']}».",
+               "paid", link)
+        notify(c, en["student_id"],
+               f"Осталось {rem} {word} по курсу «{course['title']}».",
+               "paid", link)
+        sent.add(str(rem))
+        c.execute("UPDATE enrollments SET paid_alerts=? WHERE id=?",
+                  (",".join(sorted(sent)), en["id"]))

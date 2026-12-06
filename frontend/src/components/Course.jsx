@@ -5,7 +5,7 @@ import {
   hwSubs, subFor, hwTargets, nextLesson, versionsOf, hwStatus, canEditHW, histOpen,
 } from "../store.js";
 import { plural, fmtDate, fmtDateShort, fmtDT, dstr, subjectColor, initials, norm } from "../utils.js";
-import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory } from "../actions.js";
+import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory, editPaid } from "../actions.js";
 import { Empty, FileDown } from "./common.jsx";
 
 /* ---- история попыток (общая для репетитора и ученика) ---- */
@@ -55,8 +55,11 @@ function StudentsTab({ c }) {
         return (
           <div className="row" key={s.id}>
             <span className="avatar">{initials(s.name)}</span>
-            <div className="grow"><div className="t">{s.name}</div><div className="d">{s.email} · с нами с {fmtDateShort(dstr(new Date(en.joinedAt)))}{nl ? ` · ближайшее занятие: ${fmtDateShort(nl.date)}, ${nl.time}` : ""}</div></div>
+            <div className="grow"><div className="t">{s.name}</div><div className="d">{s.email} · с нами с {fmtDateShort(dstr(new Date(en.joinedAt)))}{nl ? ` · ближайшее занятие: ${fmtDateShort(nl.date)}, ${nl.time}` : ""}</div>
+              <div className="d paid-line" data-paid-for={s.id}>{en.paid == null ? "Оплачено: не задано" : `Оплачено: ${en.paid} · осталось ${en.remaining}`}{en.paid != null && en.remaining <= 0 ? <span style={{ color: "var(--red)" }}> · оплаченные занятия закончились</span> : null}</div>
+            </div>
             <div className="actions">
+              <button className="btn btn-ghost btn-sm" data-action="edit-paid" data-id={s.id} onClick={() => editPaid(s.id)}><Ic name="check" /> Оплаченные</button>
               <button className="btn btn-ghost btn-sm" data-action="new-lesson" data-student={s.id} onClick={() => newLesson(s.id)}><Ic name="cal" /> Назначить занятие</button>
               <button className="btn btn-danger btn-sm" data-action="remove-student" data-id={s.id} onClick={() => removeStudent(s.id)}>Отключить</button>
             </div>
@@ -175,6 +178,15 @@ function HwTab({ c, u, isTutor }) {
   );
 }
 
+/* остаток оплаченных занятий — ученику в шапке курса */
+function StudentPaidLine({ c, u }) {
+  const en = db.enrollments.find((e) => e.courseId === c.id && e.studentId === u.id);
+  if (!en || en.paid == null) return null;
+  return (
+    <p className="sub paid-info" data-paid-for={u.id}>Оплачено: {en.paid} · осталось {en.remaining}{en.remaining <= 0 ? <span style={{ color: "var(--red)" }}> · оплаченные занятия закончились</span> : null}</p>
+  );
+}
+
 /* мелкий хелпер: emit без импорта цикла */
 import { emit as useStoreEmit } from "../store.js";
 
@@ -194,6 +206,7 @@ export default function Course({ u }) {
           <h1 className="serif" style={{ marginTop: 10 }}>{c.title}</h1>
           {c.desc ? <p className="sub">{c.desc}</p> : null}
           {!isTutor ? <p className="sub">Репетитор: {userById(c.tutorId)?.name || "—"}</p> : null}
+          {!isTutor ? <StudentPaidLine c={c} u={u} /> : null}
         </div>
         {isTutor ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>

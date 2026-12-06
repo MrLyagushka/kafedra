@@ -18,6 +18,7 @@ ROUTES = {
     ("POST", "/api/courses"): courses.create_course,
     ("POST", "/api/join"): courses.join,
     ("POST", "/api/remove-student"): courses.remove_student,
+    ("POST", "/api/students/paid"): courses.set_paid,
     ("POST", "/api/lessons"): lessons.create_lessons,
     ("POST", "/api/lessons/edit"): lessons.edit_lesson,
     ("POST", "/api/lessons/status"): lessons.set_status,

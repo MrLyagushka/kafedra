@@ -5,8 +5,8 @@ import os
 
 from . import config
 from .auth import hash_pass
-from .helpers import (file_meta, notify, now_ms, pub_user, run_reminders,
-                      sub_versions, uid)
+from .helpers import (file_meta, notify, now_ms, pub_user, remaining_paid,
+                      run_paid_alerts, run_reminders, sub_versions, uid)
 
 
 def state(c, user):
@@ -17,6 +17,7 @@ def state(c, user):
     Форма ответа и имена полей сохранены — React-стор фильтрует клиентски.
     """
     run_reminders(c)
+    run_paid_alerts(c)
     me = user["id"]
     tutor_courses = {r["id"] for r in c.execute(
         "SELECT id FROM courses WHERE tutor_id=?", (me,))}
@@ -39,7 +40,8 @@ def state(c, user):
         elif r["student_id"] != me:
             continue
         enrollments.append({"id": r["id"], "courseId": r["course_id"],
-                            "studentId": r["student_id"], "joinedAt": r["joined_at"]})
+                            "studentId": r["student_id"], "joinedAt": r["joined_at"],
+                            "paid": r["paid"], "remaining": remaining_paid(c, r)})
     users = [pub_user(r) for r in c.execute("SELECT * FROM users")
              if r["id"] in visible_users]
     lessons = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
@@ -115,7 +117,8 @@ def seed_demo(c):
               (course, tutor, "Математика ЕГЭ · профиль", "Математика",
                "Подготовка к профильному ЕГЭ: разбор вариантов, тригонометрия, планиметрия, параметры.",
                "MATH24", t))
-    c.execute("INSERT INTO enrollments VALUES(?,?,?,?)", (uid(), course, student, t - 6 * 86400000))
+    c.execute("INSERT INTO enrollments(id,course_id,student_id,joined_at) VALUES(?,?,?,?)",
+              (uid(), course, student, t - 6 * 86400000))
     day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
     for n, tm, topic in [(1, "17:00", "Тригонометрия: уравнения"),
                          (4, "17:00", "Планиметрия: окружности"),

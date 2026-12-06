@@ -69,6 +69,7 @@ export function openLessonModal(c, presetStudent, date, time) {
   if (!enrolled(c.id).length) { toast("Сначала подключите учеников к курсу", true); return; }
   openModal("lesson", { courseId: c.id, presetStudent, date, time });
 }
+export const editPaid = (studentId) => { const c = courseById(state.courseId); if (c) openModal("paid", { courseId: c.id, studentId }); };
 export const newHw = () => { const c = courseById(state.courseId); if (c) openModal("hw-new", { courseId: c.id }); };
 export const openHw = (id) => { const h = db.homeworks.find((x) => x.id === id); if (h) openModal("hw-detail", { hwId: h.id }, true); };
 export const submitHw = (id) => { const h = db.homeworks.find((x) => x.id === id); if (h && me()) openModal("hw-submit", { hwId: h.id }); };

@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS courses(
   created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS enrollments(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, student_id TEXT NOT NULL,
-  joined_at INTEGER NOT NULL, UNIQUE(course_id, student_id));
+  joined_at INTEGER NOT NULL, paid INTEGER, paid_alerts TEXT,
+  UNIQUE(course_id, student_id));
 CREATE TABLE IF NOT EXISTS lessons(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, student_id TEXT NOT NULL,
   date TEXT NOT NULL, time TEXT NOT NULL, duration INTEGER NOT NULL,
@@ -87,6 +88,12 @@ def init_db(db_path=None):
             c.execute("ALTER TABLE lessons ADD COLUMN series_idx INTEGER NOT NULL DEFAULT 0")
         if "status" not in lcols:
             c.execute("ALTER TABLE lessons ADD COLUMN status TEXT")
+        # оплаченные занятия: paid (NULL = не задано), paid_alerts — высланные пороги
+        ecols = [r[1] for r in c.execute("PRAGMA table_info(enrollments)")]
+        if "paid" not in ecols:
+            c.execute("ALTER TABLE enrollments ADD COLUMN paid INTEGER")
+        if "paid_alerts" not in ecols:
+            c.execute("ALTER TABLE enrollments ADD COLUMN paid_alerts TEXT")
         # сессии: TTL (expires_at); старым строкам — TTL от created_at
         scols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
         if "expires_at" not in scols:

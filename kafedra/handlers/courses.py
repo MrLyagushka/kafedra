@@ -2,7 +2,7 @@
 import secrets
 
 from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
-                       notify, now_ms, uid)
+                       notify, now_ms, to_int, uid)
 
 
 def create_course(ctx):
@@ -36,7 +36,7 @@ def join(ctx):
         raise ApiError("Курс с таким кодом не найден")
     if enrolled(c, course["id"], user["id"]):
         raise ApiError("Вы уже подключены к этому курсу")
-    c.execute("INSERT INTO enrollments VALUES(?,?,?,?)",
+    c.execute("INSERT INTO enrollments(id,course_id,student_id,joined_at) VALUES(?,?,?,?)",
               (uid(), course["id"], user["id"], now_ms()))
     notify(c, course["tutor_id"], f"{user['name']} подключился к курсу «{course['title']}».",
            "student", {"courseId": course["id"], "tab": "students"})
@@ -45,6 +45,30 @@ def join(ctx):
            f"Вы подключены к курсу «{course['title']}». Репетитор: {tutor['name'] if tutor else ''}.",
            "info", {"courseId": course["id"], "tab": "schedule"})
     return {"ok": True, "courseId": course["id"]}
+
+
+def set_paid(ctx):
+    """Количество оплаченных занятий ученика в курсе (null — сброс)."""
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    course = course_or_404(c, b.get("courseId"), user, tutor_only=True)
+    sid = b.get("studentId")
+    en = c.execute("SELECT * FROM enrollments WHERE course_id=? AND student_id=?",
+                   (course["id"], sid)).fetchone()
+    if not en:
+        raise ApiError("Ученик не подключён к курсу", 404)
+    raw = b.get("paid")
+    if raw is None:
+        paid = None
+    else:
+        if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
+            raise ApiError("Некорректное число оплаченных занятий")
+        paid = to_int(raw, "Некорректное число оплаченных занятий")
+        if paid < 0:
+            raise ApiError("Число оплаченных занятий не может быть отрицательным")
+    # сброс высланных порогов — при пополнении уведомления придут снова
+    c.execute("UPDATE enrollments SET paid=?, paid_alerts=NULL WHERE id=?", (paid, en["id"]))
+    return {"ok": True, "paid": paid}
 
 
 def remove_student(ctx):

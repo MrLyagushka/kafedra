@@ -72,7 +72,7 @@ def migrate(ctx):
                   (x["id"], x["tutorId"], x["title"], x["subject"], x.get("desc", ""),
                    x["code"], x.get("createdAt", now_ms())))
     for x in b.get("enrollments", []):
-        c.execute("INSERT OR IGNORE INTO enrollments VALUES(?,?,?,?)",
+        c.execute("INSERT OR IGNORE INTO enrollments(id,course_id,student_id,joined_at) VALUES(?,?,?,?)",
                   (x["id"], x["courseId"], x["studentId"], x.get("joinedAt", now_ms())))
     for x in b.get("lessons", []):
         c.execute("INSERT OR IGNORE INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded) VALUES(?,?,?,?,?,?,?,?)",
