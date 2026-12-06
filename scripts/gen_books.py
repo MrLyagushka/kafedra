@@ -7,8 +7,9 @@
 Книга: скруглённый корешок (дуга + bevel), блок страниц со свесом обложки,
 матовая бумага с зерном (noise→bump), тиснение заголовка (extrude+bevel),
 деко — SVG из Books.jsx → PNG (rsvg-convert) → текстура-плоскость.
-Рендер: Cycles, 1024x1536 @2x, film transparent, shadow catcher → мягкая
-контактная тень в альфе. Ракурс повторяет CSS: rotateY(24deg), perspective.
+Рендер: Cycles, 1024x1536 @2x, film transparent → альфа только силуэт книги,
+без контактной тени (тень давала ложное ощущение света снизу-справа).
+Ракурс повторяет CSS: rotateY(24deg), perspective.
 """
 import bmesh
 import bpy
@@ -286,10 +287,6 @@ def build_book(b, idx, out_dir, tmp):
         lo = link_obj(bpy.data.objects.new(name, ld))
         lo.location = loc
         lo.rotation_euler = (Vector((W / 2, 0, H / 2)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-
-    # контактная тень: shadow catcher в альфе
-    bpy.ops.mesh.primitive_plane_add(size=30, location=(W / 2, 0, 0))
-    bpy.context.object.is_shadow_catcher = True
 
     # камера = CSS rotateY(24deg) + лёгкий взгляд сверху (perspective 1200px)
     cam_d = bpy.data.cameras.new("cam")
