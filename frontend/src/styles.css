@@ -429,6 +429,9 @@ button.filechip:hover{border-color:var(--gold)}
   .tb-burger{display:flex}
   .topmenu{display:flex}
   .userchip .uname{display:none}
+  /* панель уведомлений вешаем на шапку, а не на колокольчик: иначе шириной 92vw уезжает за левый край */
+  .bellwrap{position:static}
+  .bellpanel{right:14px}
 }
 @media (max-width:900px){
   .nav{left:5vw;right:5vw}
