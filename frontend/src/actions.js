@@ -102,12 +102,29 @@ export async function removeStudent(id) {
   }
 }
 
+export async function assignStudent(courseId, studentId) {
+  try {
+    await api("/api/assign-student", { courseId, studentId });
+    closeModal(); await refresh();
+    toast(`Ученик добавлен в курс «${courseById(courseId)?.title || ""}»`);
+  } catch (err) { toast(err.message, true); }
+}
+
+export async function unlinkStudent(studentId) {
+  const s = userById(studentId);
+  if (s && confirm(`Отвязать ${s.name}? Курсы и занятия сохранятся.`)) {
+    try { await api("/api/unlink-student", { studentId }); await refresh(); toast("Ученик отвязан"); }
+    catch (err) { toast(err.message, true); }
+  }
+}
+
 export function toggleHistory(id) {
   histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id);
   emit();
 }
 
 export const openCalendar = () => { state.view = "calendar"; state.bellOpen = false; emit(); window.scrollTo(0, 0); };
+export const openStudents = () => { state.view = "students"; state.bellOpen = false; emit(); window.scrollTo(0, 0); };
 export const calView = (v) => { state.calView = v; emit(); };
 export function calShift(dir) {
   const d = new Date(state.calAnchor);

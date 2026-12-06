@@ -8,7 +8,7 @@ import { lessonDT } from "./utils.js";
 export const TOK_KEY = "kafedra.token.v1";
 export const LEGACY_KEY = "kafedra.db.v1";
 
-export const emptyDB = () => ({ users: [], courses: [], enrollments: [], lessons: [], homeworks: [], submissions: [], notifications: [] });
+export const emptyDB = () => ({ users: [], courses: [], enrollments: [], lessons: [], homeworks: [], submissions: [], notifications: [], links: [] });
 
 export let db = emptyDB();
 export let currentUser = null;
@@ -117,6 +117,10 @@ export const enrolled = (cid) => db.enrollments.filter((e) => e.courseId === cid
 export const myCourses = (u) => u.role === "tutor"
   ? db.courses.filter((c) => c.tutorId === u.id)
   : db.enrollments.filter((e) => e.studentId === u.id).map((e) => courseById(e.courseId)).filter(Boolean);
+/* db.links может отсутствовать у старого сервера — подстраховываемся пустым массивом */
+export const myTutors = (u) => (db.links || []).filter((l) => l.studentId === u.id).map((l) => userById(l.tutorId)).filter(Boolean);
+export const linkedStudents = (tid) => (db.links || []).filter((l) => l.tutorId === tid).map((l) => userById(l.studentId)).filter(Boolean);
+export const addCandidates = (cid, tid) => linkedStudents(tid).filter((s) => !db.enrollments.some((e) => e.courseId === cid && e.studentId === s.id));
 export const courseLessons = (cid) => db.lessons.filter((l) => l.courseId === cid).sort((a, b) => lessonDT(a) - lessonDT(b));
 export const courseHW = (cid) => db.homeworks.filter((h) => h.courseId === cid).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 export const hwSubs = (hid) => db.submissions.filter((s) => s.hwId === hid);

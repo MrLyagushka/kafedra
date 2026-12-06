@@ -1,6 +1,6 @@
 import React from "react";
 import { Ic } from "../icons.jsx";
-import { db, useStore, api, refresh, toast, courseById, userById, enrolled, myCourses, courseHW, subFor, hwTargets, nextLesson } from "../store.js";
+import { db, useStore, api, refresh, toast, courseById, userById, enrolled, myCourses, myTutors, courseHW, subFor, hwTargets, nextLesson } from "../store.js";
 import { plural, fmtDateShort, subjectColor } from "../utils.js";
 import { newCourse, openCourse, enableNotifs } from "../actions.js";
 import { Empty } from "./common.jsx";
@@ -80,6 +80,7 @@ function TutorDash({ u }) {
 
 function StudentDash({ u }) {
   const courses = myCourses(u);
+  const tutors = myTutors(u);
   const pendingHW = db.homeworks.filter((h) => courses.some((c) => c.id === h.courseId) && hwTargets(h).some((t) => t.id === u.id) && !subFor(h.id, u.id)).length;
 
   async function onJoin(e) {
@@ -89,7 +90,8 @@ function StudentDash({ u }) {
     try {
       const j = await api("/api/join", { code });
       f.reset(); await refresh();
-      toast(`Вы в курсе «${courseById(j.courseId)?.title}»`);
+      if (j.tutorId) toast(`Вы привязаны к репетитору ${userById(j.tutorId)?.name}`);
+      else toast(`Вы в курсе «${courseById(j.courseId)?.title}»`);
     } catch (err) { toast(err.message, true); }
   }
 
@@ -100,14 +102,17 @@ function StudentDash({ u }) {
       </div>
       <NotifBanner />
       <div className="joincard">
-        <div className="jhead"><div className="jt">Подключиться к курсу</div><div className="jd">Попросите у репетитора код приглашения — он есть на странице курса.</div></div>
+        <div className="jhead"><div className="jt">Подключиться к репетитору или курсу</div><div className="jd">Код репетитора привяжет вас один раз — курсы он назначит сам. Код курса подключает к одному курсу.</div></div>
         <form data-form="join" style={{ display: "flex", gap: 12, flex: 1, alignItems: "flex-end", flexWrap: "wrap" }} onSubmit={onJoin}>
-          <div className="field"><label htmlFor="join-code">Код курса</label><input id="join-code" name="code" required maxLength={8} placeholder="Например, MATH24" style={{ textTransform: "uppercase", letterSpacing: ".15em" }} /></div>
+          <div className="field"><label htmlFor="join-code">Код репетитора или курса</label><input id="join-code" name="code" required maxLength={8} placeholder="Например, MATH24" style={{ textTransform: "uppercase", letterSpacing: ".15em" }} /></div>
           <button className="btn btn-gold" type="submit" style={{ marginBottom: 0 }}>Подключиться</button>
         </form>
       </div>
       {pendingHW ? (
         <div className="stats"><div className="stat"><div className="n">{pendingHW}</div><div className="l">ДЗ ждут ответа</div></div><div className="stat"><div className="n">{courses.length}</div><div className="l">{plural(courses.length, "курс", "курса", "курсов")}</div></div></div>
+      ) : null}
+      {tutors.length ? (
+        <div className="tutor-chips">Ваши репетиторы: {tutors.map((t) => <span className="chip" key={t.id}>{t.name}</span>)}</div>
       ) : null}
       {courses.length ? (
         <div className="grid">{courses.map((c) => <StudentCourseCard c={c} u={u} key={c.id} />)}</div>

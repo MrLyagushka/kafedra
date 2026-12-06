@@ -1,8 +1,6 @@
-"""Курсы: создание, подключение по коду, отключение ученика."""
-import secrets
-
+"""Курсы: создание, подключение по коду, привязка учеников, отключение ученика."""
 from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
-                       notify, now_ms, to_int, uid)
+                       gen_invite_code, linked, notify, now_ms, to_int, uid)
 
 
 def create_course(ctx):
@@ -13,11 +11,7 @@ def create_course(ctx):
     title = str(b.get("title") or "").strip()
     if not title:
         raise ApiError("Укажите название курса")
-    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    while True:
-        code = "".join(secrets.choice(alphabet) for _ in range(6))
-        if not c.execute("SELECT 1 FROM courses WHERE code=?", (code,)).fetchone():
-            break
+    code = gen_invite_code(c)
     cid = uid()
     c.execute("INSERT INTO courses VALUES(?,?,?,?,?,?,?)",
               (cid, user["id"], title, str(b.get("subject") or "Другое"),
@@ -31,9 +25,22 @@ def join(ctx):
     if user["role"] != "student":
         raise ApiError("Подключаться к курсам могут только ученики", 403)
     code = str(b.get("code") or "").strip().upper()
+    # код может быть кодом репетитора (привязка) или кодом курса (подключение)
+    tutor = c.execute("SELECT * FROM users WHERE tutor_code=? AND role='tutor'",
+                      (code,)).fetchone()
+    if tutor:
+        if linked(c, tutor["id"], user["id"]):
+            raise ApiError("Вы уже привязаны к этому репетитору")
+        c.execute("INSERT INTO teacher_links VALUES(?,?,?,?)",
+                  (uid(), tutor["id"], user["id"], now_ms()))
+        notify(c, tutor["id"], f"{user['name']} привязался к вам как ученик.", "student")
+        notify(c, user["id"],
+               f"Вы привязаны к репетитору {tutor['name']}. Он сможет назначать вам курсы.",
+               "info")
+        return {"ok": True, "tutorId": tutor["id"]}
     course = c.execute("SELECT * FROM courses WHERE code=?", (code,)).fetchone()
     if not course:
-        raise ApiError("Курс с таким кодом не найден")
+        raise ApiError("Код не найден")
     if enrolled(c, course["id"], user["id"]):
         raise ApiError("Вы уже подключены к этому курсу")
     c.execute("INSERT INTO enrollments(id,course_id,student_id,joined_at) VALUES(?,?,?,?)",
@@ -45,6 +52,38 @@ def join(ctx):
            f"Вы подключены к курсу «{course['title']}». Репетитор: {tutor['name'] if tutor else ''}.",
            "info", {"courseId": course["id"], "tab": "schedule"})
     return {"ok": True, "courseId": course["id"]}
+
+
+def assign_student(ctx):
+    """Репетитор назначает курс привязанному ученику."""
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    course = course_or_404(c, b.get("courseId"), user, tutor_only=True)
+    sid = b.get("studentId")
+    if not linked(c, user["id"], sid):
+        raise ApiError("Ученик не привязан к вам — отправьте ему свой код репетитора", 400)
+    if enrolled(c, course["id"], sid):
+        raise ApiError("Ученик уже подключён к этому курсу")
+    c.execute("INSERT INTO enrollments(id,course_id,student_id,joined_at) VALUES(?,?,?,?)",
+              (uid(), course["id"], sid, now_ms()))
+    notify(c, sid, f"Репетитор {user['name']} назначил вам курс «{course['title']}».",
+           "info", {"courseId": course["id"], "tab": "schedule"})
+    return {"ok": True, "courseId": course["id"]}
+
+
+def unlink_student(ctx):
+    """Отвязка ученика: только связь; enrollments и занятия сохраняются."""
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    if user["role"] != "tutor":
+        raise ApiError("Отвязывать учеников могут только репетиторы", 403)
+    link = linked(c, user["id"], b.get("studentId"))
+    if not link:
+        raise ApiError("Ученик не привязан к вам", 404)
+    c.execute("DELETE FROM teacher_links WHERE id=?", (link["id"],))
+    notify(c, link["student_id"],
+           f"Репетитор {user['name']} отвязал вас от себя. Курсы и занятия сохранены.")
+    return {"ok": True}
 
 
 def set_paid(ctx):

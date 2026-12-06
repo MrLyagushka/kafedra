@@ -414,6 +414,10 @@ button.filechip:hover{border-color:var(--gold)}
 .joincard .jd{font-size:12.5px;color:var(--mut)}
 .joincard .jhead{flex-basis:100%}
 
+/* чипы привязанных репетиторов в кабинете ученика */
+.tutor-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:18px}
+.tutor-chips .chip{background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:4px 12px;font-size:12.5px;color:var(--txt)}
+
 .notif-banner{display:flex;align-items:center;gap:14px;background:rgba(138,180,232,.08);border:1px solid rgba(138,180,232,.3);
   border-radius:12px;padding:14px 18px;margin-bottom:24px;flex-wrap:wrap}
 .notif-banner svg{width:19px;height:19px;stroke:var(--blue);stroke-width:1.6;fill:none;flex:none}

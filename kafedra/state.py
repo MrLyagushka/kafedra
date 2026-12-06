@@ -29,8 +29,14 @@ def state(c, user):
                 "subject": r["subject"], "desc": r["descr"], "code": r["code"],
                 "createdAt": r["created_at"]}
                for r in all_courses if r["id"] in my_courses]
+    links = [{"id": r["id"], "tutorId": r["tutor_id"], "studentId": r["student_id"],
+              "createdAt": r["created_at"]}
+             for r in c.execute(
+                 "SELECT * FROM teacher_links WHERE tutor_id=? OR student_id=?", (me, me))]
     # пользователи: сам + репетиторы моих курсов + ученики моих (репетиторских) курсов
-    visible_users = {me} | {r["tutor_id"] for r in all_courses if r["id"] in my_courses}
+    # + противоположные стороны моих связей репетитор↔ученик
+    visible_users = ({me} | {r["tutor_id"] for r in all_courses if r["id"] in my_courses}
+                     | {l["tutorId"] for l in links} | {l["studentId"] for l in links})
     enrollments = []
     for r in c.execute("SELECT * FROM enrollments"):
         if r["course_id"] not in my_courses:
@@ -92,11 +98,15 @@ def state(c, user):
                          "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
                          (user["id"],))]
     # версия раздаваемого index.html — для автоперезагрузки вкладок
-    return {"me": pub_user(user),
+    me_pub = pub_user(user)
+    if user["role"] == "tutor":
+        me_pub["tutorCode"] = user["tutor_code"]
+    return {"me": me_pub,
             "asset": int(os.path.getmtime(config.index_path()) * 1000),
             "db": {"users": users, "courses": courses, "enrollments": enrollments,
                    "lessons": lessons, "homeworks": homeworks,
-                   "submissions": submissions, "notifications": notifications}}
+                   "submissions": submissions, "notifications": notifications,
+                   "links": links}}
 
 
 def seed_demo(c):
@@ -106,12 +116,13 @@ def seed_demo(c):
     student = uid()
     t = now_ms()
     # OR IGNORE + rowcount: параллельный демо-вход уже сеет — не дублируем
-    cur = c.execute("INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?)",
-                    (tutor, "Анна Соколова", "demo@kafedra.ru", hash_pass("demo123"), "tutor", t))
+    cur = c.execute("INSERT OR IGNORE INTO users(id,name,email,pass,role,created_at,tutor_code) VALUES(?,?,?,?,?,?,?)",
+                    (tutor, "Анна Соколова", "demo@kafedra.ru", hash_pass("demo123"), "tutor", t, "DEMO24"))
     if cur.rowcount == 0:
         return
-    c.execute("INSERT INTO users VALUES(?,?,?,?,?,?)",
-              (student, "Иван Петров", "student@kafedra.ru", hash_pass("demo123"), "student", t))
+    c.execute("INSERT INTO users(id,name,email,pass,role,created_at,tutor_code) VALUES(?,?,?,?,?,?,?)",
+              (student, "Иван Петров", "student@kafedra.ru", hash_pass("demo123"), "student", t, None))
+    c.execute("INSERT INTO teacher_links VALUES(?,?,?,?)", (uid(), tutor, student, t))
     course = uid()
     c.execute("INSERT INTO courses VALUES(?,?,?,?,?,?,?)",
               (course, tutor, "Математика ЕГЭ · профиль", "Математика",

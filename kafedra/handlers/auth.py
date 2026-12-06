@@ -3,7 +3,7 @@ import json
 import re
 
 from ..auth import check_pass, hash_pass, needs_rehash, new_session
-from ..helpers import ApiError, notify, now_ms, pub_user, uid
+from ..helpers import ApiError, gen_invite_code, notify, now_ms, pub_user, uid
 from ..state import seed_demo
 
 
@@ -24,8 +24,9 @@ def register(ctx):
     if c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
         raise ApiError("Этот email уже зарегистрирован. Войдите.")
     uid_ = uid()
-    c.execute("INSERT INTO users VALUES(?,?,?,?,?,?)",
-              (uid_, name, email, hash_pass(pw), role, now_ms()))
+    c.execute("INSERT INTO users(id,name,email,pass,role,created_at,tutor_code) VALUES(?,?,?,?,?,?,?)",
+              (uid_, name, email, hash_pass(pw), role, now_ms(),
+               gen_invite_code(c) if role == "tutor" else None))
     notify(c, uid_, "Добро пожаловать! Создайте первый курс и поделитесь кодом с учениками." if role == "tutor"
            else "Добро пожаловать! Подключитесь к курсу по коду от репетитора.")
     return new_session(c, uid_)
@@ -105,9 +106,10 @@ def migrate(ctx):
     if c.execute("SELECT 1 FROM users LIMIT 1").fetchone():
         return {"ok": True, "skipped": True}
     for u in b.get("users", []):
-        c.execute("INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?)",
+        c.execute("INSERT OR IGNORE INTO users(id,name,email,pass,role,created_at,tutor_code) VALUES(?,?,?,?,?,?,?)",
                   (u["id"], u["name"], u["email"], "legacy:" + u["pass"], u["role"],
-                   u.get("createdAt", now_ms())))
+                   u.get("createdAt", now_ms()),
+                   gen_invite_code(c) if u["role"] == "tutor" else None))
     for x in b.get("courses", []):
         c.execute("INSERT OR IGNORE INTO courses VALUES(?,?,?,?,?,?,?)",
                   (x["id"], x["tutorId"], x["title"], x["subject"], x.get("desc", ""),

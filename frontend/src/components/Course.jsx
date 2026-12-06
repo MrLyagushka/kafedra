@@ -1,8 +1,9 @@
 import React from "react";
 import { Ic } from "../icons.jsx";
 import {
-  db, state, useStore, courseById, userById, enrolled, courseLessons, courseHW,
+  db, state, useStore, openModal, courseById, userById, enrolled, courseLessons, courseHW,
   hwSubs, subFor, hwTargets, nextLesson, versionsOf, hwStatus, canEditHW, histOpen,
+  linkedStudents, addCandidates,
 } from "../store.js";
 import { plural, fmtDate, fmtDateShort, fmtDT, dstr, subjectColor, initials, norm } from "../utils.js";
 import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory, editPaid } from "../actions.js";
@@ -44,11 +45,16 @@ export function HistoryBlock({ h, sub }) {
 /* ---- вкладка «Ученики» ---- */
 function StudentsTab({ c }) {
   const studs = enrolled(c.id);
+  const candidates = addCandidates(c.id, c.tutorId);
   return (
     <>
       <div className="pagehead" style={{ marginBottom: 18 }}>
         <p className="sub" style={{ margin: 0 }}>Отправьте ученику код <b style={{ color: "var(--gold)", letterSpacing: ".12em" }}>{c.code}</b> — он введёт его в своём кабинете и подключится к курсу.</p>
+        <button className="btn btn-gold btn-sm" data-action="add-student" disabled={!candidates.length} onClick={() => openModal("add-student", { courseId: c.id })}><Ic name="plus" /> Добавить ученика</button>
       </div>
+      {!candidates.length ? (
+        <p className="sub" style={{ marginTop: -8, marginBottom: 18 }}>{linkedStudents(c.tutorId).length ? "Все привязанные ученики уже в курсе." : "Нет привязанных учеников — отправьте свой код репетитора (вкладка «Ученики»)."}</p>
+      ) : null}
       {studs.length ? studs.map((s) => {
         const nl = nextLesson(c.id, s.id);
         const en = db.enrollments.find((e) => e.courseId === c.id && e.studentId === s.id);

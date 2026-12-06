@@ -18,6 +18,8 @@ ROUTES = {
     ("GET", "/api/state"): state.get_state,
     ("POST", "/api/courses"): courses.create_course,
     ("POST", "/api/join"): courses.join,
+    ("POST", "/api/assign-student"): courses.assign_student,
+    ("POST", "/api/unlink-student"): courses.unlink_student,
     ("POST", "/api/remove-student"): courses.remove_student,
     ("POST", "/api/students/paid"): courses.set_paid,
     ("POST", "/api/lessons"): lessons.create_lessons,

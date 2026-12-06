@@ -75,6 +75,23 @@ def to_int(value, error="Некорректное число"):
 
 
 # ---------- пользователи / курсы ----------
+INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def gen_invite_code(c):
+    """6-символьный код, уникальный и среди courses.code, и среди users.tutor_code."""
+    while True:
+        code = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(6))
+        if (not c.execute("SELECT 1 FROM courses WHERE code=?", (code,)).fetchone()
+                and not c.execute("SELECT 1 FROM users WHERE tutor_code=?", (code,)).fetchone()):
+            return code
+
+
+def linked(c, tutor_id, student_id):
+    return c.execute("SELECT * FROM teacher_links WHERE tutor_id=? AND student_id=?",
+                     (tutor_id, student_id)).fetchone()
+
+
 def pub_user(r):
     return {"id": r["id"], "name": r["name"], "email": r["email"],
             "role": r["role"], "createdAt": r["created_at"]}

@@ -2,12 +2,12 @@ import React, { useState, useRef } from "react";
 import { Ic } from "../icons.jsx";
 import {
   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
-  courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf,
+  courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates,
 } from "../store.js";
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
 } from "../utils.js";
-import { featureStart, editLesson, delLesson, setLessonStatus } from "../actions.js";
+import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
 import { HistoryBlock } from "./Course.jsx";
 
@@ -454,6 +454,29 @@ function HwSubmitModal({ hwId }) {
   );
 }
 
+/* ---------- назначение курса привязанному ученику ---------- */
+function AddStudentModal({ courseId }) {
+  const c = courseById(courseId);
+  const candidates = addCandidates(courseId, c?.tutorId);
+  async function onSubmit(e) {
+    e.preventDefault();
+    const sid = String(new FormData(e.currentTarget).get("studentId") || "");
+    if (sid) await assignStudent(courseId, sid);
+  }
+  return (
+    <>
+      <ModalHead title="Добавить ученика" sub={`Курс «${c?.title || ""}» · выберите из привязанных к вам учеников.`} />
+      <form data-form="add-student" onSubmit={onSubmit}>
+        <div className="field"><label htmlFor="as-student">Ученик</label>
+          <select id="as-student" name="studentId">{candidates.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.email}</option>)}</select>
+          <div className="hint">Нет нужного ученика? Отправьте ему свой код репетитора — вкладка «Ученики».</div>
+        </div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit" data-action="assign-student"><Ic name="plus" /> Назначить курс</button></div>
+      </form>
+    </>
+  );
+}
+
 /* ---------- оплаченные занятия ученика (репетитор) ---------- */
 function PaidModal({ courseId, studentId }) {
   const en = db.enrollments.find((e) => e.courseId === courseId && e.studentId === studentId);
@@ -550,6 +573,7 @@ function renderModal() {
     case "hw-detail": return <HwDetailModal hwId={modal.hwId} />;
     case "hw-submit": return <HwSubmitModal hwId={modal.hwId} />;
     case "paid": return <PaidModal courseId={modal.courseId} studentId={modal.studentId} />;
+    case "add-student": return <AddStudentModal courseId={modal.courseId} />;
     case "profile": return <ProfileModal />;
     default: return null;
   }

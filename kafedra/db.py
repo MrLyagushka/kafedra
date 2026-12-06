@@ -1,15 +1,19 @@
-"""Схема SQLite (11 таблиц) и подключение."""
+"""Схема SQLite (12 таблиц) и подключение."""
 import os
 import sqlite3
 
 from .auth import SESSION_TTL_MS
 from .config import DB_PATH, uploads_dir
-from .helpers import now_ms
+from .helpers import gen_invite_code, now_ms
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
-  pass TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL);
+  pass TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL,
+  tutor_code TEXT);
+CREATE TABLE IF NOT EXISTS teacher_links(
+  id TEXT PRIMARY KEY, tutor_id TEXT NOT NULL, student_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL, UNIQUE(tutor_id, student_id));
 CREATE TABLE IF NOT EXISTS courses(
   id TEXT PRIMARY KEY, tutor_id TEXT NOT NULL, title TEXT NOT NULL,
   subject TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '', code TEXT UNIQUE NOT NULL,
@@ -102,6 +106,13 @@ def init_db(db_path=None):
                   (SESSION_TTL_MS,))
         c.execute("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at<?",
                   (now_ms(),))
+        # код репетитора для привязки учеников; старым репетиторам — генерируем
+        ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        if "tutor_code" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN tutor_code TEXT")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_tutor_code ON users(tutor_code)")
+        for r in c.execute("SELECT id FROM users WHERE role='tutor' AND tutor_code IS NULL").fetchall():
+            c.execute("UPDATE users SET tutor_code=? WHERE id=?", (gen_invite_code(c), r["id"]))
         # файлы: BLOB → диск (storage='disk', data пустой)
         fcols = [r[1] for r in c.execute("PRAGMA table_info(files)")]
         if "storage" not in fcols:

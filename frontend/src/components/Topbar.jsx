@@ -2,7 +2,7 @@ import React from "react";
 import { Ic } from "../icons.jsx";
 import { db, state, useStore } from "../store.js";
 import { relTime, initials } from "../utils.js";
-import { dash, openCalendar, toggleBell, readAll, openNotif, enableNotifs, openSettings, logout } from "../actions.js";
+import { dash, openCalendar, openStudents, toggleBell, readAll, openNotif, enableNotifs, openSettings, logout } from "../actions.js";
 
 function Bell({ u }) {
   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
@@ -29,6 +29,7 @@ export default function Topbar({ u }) {
       </button>
       <span className="rolechip">{u.role === "tutor" ? "репетитор" : "ученик"}</span>
       <button className={"btn " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
+      {u.role === "tutor" ? <button className={"btn " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
       <span className="spacer"></span>
       {canNotify ? <button className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /><span className="uname">Включить уведомления</span></button> : null}
       <div className="bellwrap">

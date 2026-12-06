@@ -6,6 +6,7 @@ import Topbar from "./components/Topbar.jsx";
 import Dash from "./components/Dash.jsx";
 import Course from "./components/Course.jsx";
 import Calendar from "./components/Calendar.jsx";
+import Students from "./components/Students.jsx";
 import ModalRoot from "./components/Modal.jsx";
 import Toasts from "./components/Toasts.jsx";
 
@@ -37,11 +38,12 @@ export default function App() {
       const access = isTutor || db.enrollments.some((e) => e.courseId === state.courseId && e.studentId === u.id);
       if (!c || !access) view = "dash";
     }
+    if (view === "students" && u.role !== "tutor") view = "dash";
     content = (
       <>
         <Topbar u={u} />
         <main className="main">
-          {view === "course" ? <Course u={u} /> : view === "calendar" ? <Calendar u={u} /> : <Dash u={u} />}
+          {view === "course" ? <Course u={u} /> : view === "calendar" ? <Calendar u={u} /> : view === "students" ? <Students u={u} /> : <Dash u={u} />}
         </main>
       </>
     );
