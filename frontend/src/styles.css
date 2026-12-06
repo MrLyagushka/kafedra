@@ -50,7 +50,7 @@ svg{display:block}
 .nav-right{display:flex;align-items:center;gap:2.4vw}
 .nav-signin{background:none;border:0;color:var(--txt);font-size:inherit;font-weight:500;opacity:.88;white-space:nowrap}
 .nav-signin:hover{opacity:1}
-.pill{background:#fff;color:#000;border:0;border-radius:.4vw;padding:.55vw 1vw;font-size:inherit;font-weight:600;transition:transform .18s ease;white-space:nowrap}
+.pill{background:#fff;color:#000;border:0;border-radius:max(5px,.4vw);padding:max(6px,.55vw) max(10px,1vw);font-size:inherit;font-weight:600;transition:transform .18s ease;white-space:nowrap}
 .pill:hover{transform:translateY(-1px)}
 
 .wordmark{position:absolute;z-index:1;left:50%;transform:translateX(-50%);
