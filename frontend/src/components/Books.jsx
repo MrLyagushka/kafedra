@@ -169,24 +169,7 @@ export default function Books() {
         return (
           <div className="bookw" data-i={i} key={i}
             style={{ left: `${x0}px`, top: `${y0}px`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
-            <div className="brise">{i === 0 ? <img className="bimg" src={book0} alt="" /> : <div className="b3d">
-              <div className="bface f-pages"></div>
-              <div className="bface f-top"></div>
-              <div className="bface f-spine" style={{ background: shade(b.bg, 0.62) }}></div>
-              <div className="bface f-back" style={{ background: shade(b.bg, 0.5) }}></div>
-              <div className="bface f-cover" style={{ background: b.bg, color: b.fg }}>
-                <div className="cover2x">
-                  <div className="cover">
-                    <div className="deco" dangerouslySetInnerHTML={{ __html: decoSVG(b.deco, b.fg) }}></div>
-                    <div className="cs" style={{ fontSize: "calc(var(--cw2)*.052)", opacity: 0.85 }}>Кафедра · курс</div>
-                    <div>
-                      <div className="ct" style={{ fontSize: fs }}>{b.t}</div>
-                      <div className="ca" style={{ fontSize: "calc(var(--cw2)*.055)", opacity: 0.75, marginTop: "6%" }}>{b.s}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>}</div>
+            <div className="brise"><img className="bimg" src={book0} alt="" /></div>
           </div>
         );
       })}
