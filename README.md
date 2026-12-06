@@ -19,8 +19,9 @@ python3 server.py --port 8000 --host 0.0.0.0   # доступ из локаль�
 
 ## Управление через make
 
-Всё работает в Docker (compose): контейнер `kafedra` (Python stdlib, статика из `deploy/`)
-и контейнер `caddy` (reverse-proxy, автоматический TLS). Данные — в `./data` (bind-mount).
+Приложение работает в Docker (compose): контейнер `kafedra` (Python stdlib, статика из `deploy/`),
+порт 8000 опубликован только на 127.0.0.1. Reverse-proxy и TLS — существующий на хосте Caddy,
+его конфиг правит только владелец устройства. Данные — в `./data` (bind-mount).
 Пересборка фронтенда (локально): `cd frontend && npm install && npm run build` → `deploy/`,
 затем `make start` пересоберёт образ.
 
@@ -33,26 +34,36 @@ make status    # docker compose ps
 make logs      # хвост лога (follow)
 make backup    # консистентный бэкап SQLite в data/backups/
 make check     # проверка синтаксиса server.py и пакета kafedra/
-make install DOMAIN=example.com   # контейнеры kafedra + caddy с доменом (нужен docker)
+make install   # контейнер kafedra (нужен docker); TLS — хостовый Caddy
 ```
 
 Окружение сервера в compose: `KAFEDRA_DB=/data/kafedra.db`, `KAFEDRA_UPLOADS=/data/uploads`,
 `KAFEDRA_HOST=0.0.0.0`, `KAFEDRA_PORT=8000`. Локальный запуск без Docker: `python3 server.py`
 (переменные `KAFEDRA_PORT/HOST/DB/UPLOADS`, CLI `--port/--host` приоритетнее).
 
-## Деплой на сервер (Docker + Caddy)
+## Деплой на сервер (Docker + хостовый Caddy)
 
-Нужен Docker с плагином compose. Поднимаются два контейнера: `kafedra` (приложение,
-порт 8000 опубликован только на 127.0.0.1) и `caddy` (80/443, TLS автоматически).
+Нужен Docker с плагином compose. Поднимается один контейнер `kafedra` (приложение,
+порт 8000 опубликован только на 127.0.0.1). Reverse-proxy и TLS — Caddy, уже установленный
+на хосте; его конфиг не трогают ни скрипты, ни контейнеры.
 
 ```bash
 git clone <репозиторий> kafedra && cd kafedra
 mkdir -p data
 # миграция со старой версии: mv kafedra.db uploads data/   (если они есть)
-make install DOMAIN=example.com
+make install
 ```
 
-Домен передаётся Caddy переменной `KAFEDRA_DOMAIN` (см. `Caddyfile`); без домена — localhost.
+Если в хостовом Caddy ещё нет сайта для kafedra — добавьте блок сами
+(справочный образец лежит в `Caddyfile` репозитория):
+
+```
+example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000
+}
+```
+
 Данные (`data/kafedra.db`, `data/uploads/`) и бэкапы (`data/backups/`) в git не попадают —
 при обновлении кода и пересборке образа сохраняются.
 

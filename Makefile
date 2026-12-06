@@ -24,7 +24,7 @@ backup:
 
 install:
 	mkdir -p data
-	KAFEDRA_DOMAIN=$(DOMAIN) docker compose up -d --build
+	docker compose up -d --build
 
 check:
 	python3 -m compileall -q server.py kafedra
@@ -38,5 +38,5 @@ help:
 	@echo "make status   — docker compose ps"
 	@echo "make logs     — хвост лога (follow)"
 	@echo "make backup   — консистентный бэкап SQLite в data/backups/"
-	@echo "make install DOMAIN=example.com — контейнеры kafedra + caddy (нужен docker)"
+	@echo "make install  — контейнер kafedra (нужен docker); TLS — хостовый Caddy"
 	@echo "make check    — проверка синтаксиса"
