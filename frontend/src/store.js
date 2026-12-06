@@ -16,7 +16,7 @@ export let token = localStorage.getItem(TOK_KEY);
 
 export const state = {
   screen: "landing", authTab: "login", authRole: "tutor", view: "dash", courseId: null,
-  tab: "students", bellOpen: false, schedFilter: "all",
+  tab: "students", bellOpen: false, menuOpen: false, schedFilter: "all",
   calView: "month", calAnchor: new Date(), calCourse: "all", calStudent: "all",
 };
 

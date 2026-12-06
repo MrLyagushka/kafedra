@@ -26,18 +26,19 @@ export async function demo(role) {
 export function logout() {
   api("/api/logout", {}).catch(() => {});
   endSession();
-  state.view = "dash"; state.bellOpen = false; go("landing");
+  state.view = "dash"; state.bellOpen = false; state.menuOpen = false; go("landing");
 }
 
-export function dash() { state.view = "dash"; state.courseId = null; state.bellOpen = false; emit(); window.scrollTo(0, 0); }
+export function dash() { state.view = "dash"; state.courseId = null; state.bellOpen = false; state.menuOpen = false; emit(); window.scrollTo(0, 0); }
 export function openCourse(id) {
   state.view = "course"; state.courseId = id;
   state.tab = me()?.role === "tutor" ? "students" : "schedule";
   state.schedFilter = "all"; state.bellOpen = false; emit(); window.scrollTo(0, 0);
 }
 export const setTab = (t) => { state.tab = t; emit(); };
-export const toggleBell = () => { state.bellOpen = !state.bellOpen; emit(); };
-export const openSettings = () => { state.bellOpen = false; openModal("profile"); };
+export const toggleBell = () => { state.bellOpen = !state.bellOpen; state.menuOpen = false; emit(); };
+export const toggleMenu = () => { state.menuOpen = !state.menuOpen; state.bellOpen = false; emit(); };
+export const openSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("profile"); };
 
 export async function readAll() {
   await api("/api/notifications/read", { all: true }).catch((err) => toast(err.message, true));
@@ -56,6 +57,7 @@ export async function openNotif(id) {
 }
 
 export function enableNotifs() {
+  state.menuOpen = false;
   if (!("Notification" in window)) { toast("Браузер не поддерживает уведомления", true); return; }
   Notification.requestPermission().then((p) => {
     if (p === "granted") { toast("Уведомления включены"); try { new Notification("Кафедра", { body: "Уведомления подключены. Будем сообщать о занятиях и ДЗ." }); } catch (err) { /* ignore */ } }
@@ -123,8 +125,8 @@ export function toggleHistory(id) {
   emit();
 }
 
-export const openCalendar = () => { state.view = "calendar"; state.bellOpen = false; emit(); window.scrollTo(0, 0); };
-export const openStudents = () => { state.view = "students"; state.bellOpen = false; emit(); window.scrollTo(0, 0); };
+export const openCalendar = () => { state.view = "calendar"; state.bellOpen = false; state.menuOpen = false; emit(); window.scrollTo(0, 0); };
+export const openStudents = () => { state.view = "students"; state.bellOpen = false; state.menuOpen = false; emit(); window.scrollTo(0, 0); };
 export const calView = (v) => { state.calView = v; emit(); };
 export function calShift(dir) {
   const d = new Date(state.calAnchor);

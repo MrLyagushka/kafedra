@@ -14,10 +14,11 @@ export default function App() {
   useStore();
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") { closeModal(); state.bellOpen = false; emit(); } };
+    const onKey = (e) => { if (e.key === "Escape") { closeModal(); state.bellOpen = false; state.menuOpen = false; emit(); } };
     const onClick = (e) => {
       if (!e.target.closest("[data-action]")) {
         if (state.bellOpen && !e.target.closest(".bellwrap")) { state.bellOpen = false; emit(); }
+        if (state.menuOpen && !e.target.closest(".tb-menuwrap")) { state.menuOpen = false; emit(); }
       }
     };
     document.addEventListener("keydown", onKey);
