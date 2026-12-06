@@ -1,0 +1,30 @@
+services:
+  kafedra:
+    build: .
+    restart: unless-stopped
+    environment:
+      KAFEDRA_HOST: 0.0.0.0
+      KAFEDRA_PORT: "8000"
+      KAFEDRA_DB: /data/kafedra.db
+      KAFEDRA_UPLOADS: /data/uploads
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - kafedra
+    environment:
+      KAFEDRA_DOMAIN: ${KAFEDRA_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:

@@ -4,6 +4,7 @@ kafedra.db-shm
 kafedra.db-wal
 uploads/
 backups/
+data/
 logs/
 .run/
 __pycache__/

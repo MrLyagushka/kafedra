@@ -19,49 +19,42 @@ python3 server.py --port 8000 --host 0.0.0.0   # доступ из локаль�
 
 ## Управление через make
 
-На сервере сборки нет: статика фронтенда уже лежит в `deploy/`, бэкенд — Python stdlib.
-Проект просто запускается, ничего не компилируется и не устанавливается.
-Пересборка фронтенда (локально): `cd frontend && npm install && npm run build` → `deploy/`.
+Всё работает в Docker (compose): контейнер `kafedra` (Python stdlib, статика из `deploy/`)
+и контейнер `caddy` (reverse-proxy, автоматический TLS). Данные — в `./data` (bind-mount).
+Пересборка фронтенда (локально): `cd frontend && npm install && npm run build` → `deploy/`,
+затем `make start` пересоберёт образ.
 
 ```bash
-make run       # сервер в foreground
-make start     # фоновый запуск (nohup, pid в .run/kafedra.pid, лог в logs/)
-make stop      # остановка
-make restart   # перезапуск
-make status    # статус
+make run       # docker compose up (foreground)
+make start     # docker compose up -d --build
+make stop      # docker compose down
+make restart   # docker compose restart
+make status    # docker compose ps
 make logs      # хвост лога (follow)
-make backup    # консистентный бэкап SQLite в backups/
+make backup    # консистентный бэкап SQLite в data/backups/
 make check     # проверка синтаксиса server.py и пакета kafedra/
-make install DOMAIN=example.com   # установка на сервер: systemd + Caddy (нужен root)
+make install DOMAIN=example.com   # контейнеры kafedra + caddy с доменом (нужен docker)
 ```
 
-Переменные окружения: `KAFEDRA_PORT` (8000), `KAFEDRA_HOST` (127.0.0.1),
-`KAFEDRA_DB` (путь к SQLite-файлу, по умолчанию `kafedra.db` рядом с server.py),
-`KAFEDRA_UPLOADS` (каталог файлов, по умолчанию `uploads/` рядом с БД).
-CLI-аргументы `--port/--host` приоритетнее переменных окружения.
+Окружение сервера в compose: `KAFEDRA_DB=/data/kafedra.db`, `KAFEDRA_UPLOADS=/data/uploads`,
+`KAFEDRA_HOST=0.0.0.0`, `KAFEDRA_PORT=8000`. Локальный запуск без Docker: `python3 server.py`
+(переменные `KAFEDRA_PORT/HOST/DB/UPLOADS`, CLI `--port/--host` приоритетнее).
 
-## Деплой на сервер (один скрипт, прокси — Caddy)
+## Деплой на сервер (Docker + Caddy)
+
+Нужен Docker с плагином compose. Поднимаются два контейнера: `kafedra` (приложение,
+порт 8000 опубликован только на 127.0.0.1) и `caddy` (80/443, TLS автоматически).
 
 ```bash
 git clone <репозиторий> kafedra && cd kafedra
-sudo ./deploy.sh example.com
+mkdir -p data
+# миграция со старой версии: mv kafedra.db uploads data/   (если они есть)
+make install DOMAIN=example.com
 ```
 
-`deploy.sh` работает без сборки: проверяет python3, ставит systemd-сервис
-`kafedra` (`Restart=always`, слушает только 127.0.0.1) и добавляет сайт
-в `/etc/caddy/Caddyfile`:
-
-```
-example.com {
-	encode gzip
-	reverse_proxy 127.0.0.1:8000
-}
-```
-
-Caddy сам получает и продлевает TLS-сертификаты. Без root скрипт запускает
-сервер в фоне через `kafedra.sh` и печатает блок для Caddyfile. В репозитории
-есть готовый `Caddyfile` с переменными `KAFEDRA_DOMAIN` / `KAFEDRA_PORT`.
-Данные (`kafedra.db`, `uploads/`) в git не попадают — при обновлении кода база и файлы сохраняются.
+Домен передаётся Caddy переменной `KAFEDRA_DOMAIN` (см. `Caddyfile`); без домена — localhost.
+Данные (`data/kafedra.db`, `data/uploads/`) и бэкапы (`data/backups/`) в git не попадают —
+при обновлении кода и пересборке образа сохраняются.
 
 ## Возможности
 
