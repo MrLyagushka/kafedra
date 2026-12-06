@@ -79,6 +79,8 @@ svg{display:block}
   outline:1px solid transparent;backface-visibility:hidden}
 /* will-change ставится в JS только на время движения пружины и снимается в покое */
 .brise{width:100%;height:100%;transform-style:preserve-3d}
+/* Blender-рендер книги (scripts/gen_books.py): размеры/offset целыми px ставит measure() */
+.bimg{position:absolute;pointer-events:none}
 /* размеры книг = экранные 1x: растер композитного слоя совпадает с экранным масштабом */
 .b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
 .bface{position:absolute;backface-visibility:hidden}

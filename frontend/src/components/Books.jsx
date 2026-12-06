@@ -1,6 +1,11 @@
 /* HERO: ряд процедурных 3D-книг с волной от курсора (CSS 3D + пружины).
    Перенос buildBooks / decoSVG / initHeroMotion из index.html. */
 import React, { useEffect, useRef } from "react";
+import book0 from "../assets/books/0.webp";
+
+// bbox книги в рендере scripts/gen_books.py (2048x3072, opaque alpha>=250):
+// img масштабируется так, чтобы силуэт книги совпал с CSS-боксом --bw x --bh
+const BOOK0_RENDER = { w: 2048, h: 3072, x: 265, y: 393, bh: 2438 };
 
 const BOOKS = [
   { t: "Математика", s: "Профильный уровень", bg: "#013eb0", fg: "#f4f3ef", deco: "bauhaus" },
@@ -80,7 +85,17 @@ export default function Books() {
       s.setProperty("--bh2", "var(--bh)");
       s.setProperty("--d2", "var(--d)");
       s.setProperty("--cw2", `${2 * bw}px`); // 2x ширина для шрифтов обложки (cover2x scale .5)
-      wrappers.forEach((w, i) => { const [x, y0] = bookXY(i); w.style.left = `${x}px`; w.style.top = `${y0}px`; });
+      const r = BOOK0_RENDER, ih = Math.round((bh * r.h) / r.bh);
+      wrappers.forEach((w, i) => {
+        const [x, y0] = bookXY(i); w.style.left = `${x}px`; w.style.top = `${y0}px`;
+        const im = w.querySelector(".bimg");
+        if (im) {
+          im.style.height = `${ih}px`;
+          im.style.width = `${Math.round((ih * r.w) / r.h)}px`;
+          im.style.left = `${-Math.round((bh * r.x) / r.bh)}px`;
+          im.style.top = `${-Math.round((bh * r.y) / r.bh)}px`;
+        }
+      });
       centers = wrappers.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     }
     measure();
@@ -154,7 +169,7 @@ export default function Books() {
         return (
           <div className="bookw" data-i={i} key={i}
             style={{ left: `${x0}px`, top: `${y0}px`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
-            <div className="brise"><div className="b3d">
+            <div className="brise">{i === 0 ? <img className="bimg" src={book0} alt="" /> : <div className="b3d">
               <div className="bface f-pages"></div>
               <div className="bface f-top"></div>
               <div className="bface f-spine" style={{ background: shade(b.bg, 0.62) }}></div>
@@ -171,7 +186,7 @@ export default function Books() {
                   </div>
                 </div>
               </div>
-            </div></div>
+            </div>}</div>
           </div>
         );
       })}
