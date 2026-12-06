@@ -34,8 +34,8 @@ svg{display:block}
 #landing{position:fixed;inset:0;overflow:hidden;background:#000}
 #landing.gone{display:none}
 
-.nav{position:absolute;z-index:5;left:8vw;right:8vw;top:4.6vh;height:4.4vh;
-  display:flex;align-items:center;justify-content:space-between;font-size:max(11px,.78vw);font-weight:500;
+.nav{position:absolute;z-index:5;left:8vw;right:8vw;top:4.6vh;
+  display:flex;align-items:baseline;justify-content:space-between;font-size:max(11px,.78vw);font-weight:500;
   opacity:0;animation:navIn .9s cubic-bezier(.2,.8,.2,1) .7s forwards}
 @keyframes navIn{from{opacity:0;transform:translateY(-1.2vh)}to{opacity:1;transform:none}}
 .logo{display:flex;align-items:center;gap:.7vw;background:none;border:0;color:var(--txt)}
