@@ -59,7 +59,7 @@ svg{display:block}
   opacity:0;animation:markIn 1.4s cubic-bezier(.2,.8,.2,1) .15s forwards}
 @keyframes markIn{from{opacity:0;transform:translateX(-50%) translateY(4vh);filter:blur(14px)}to{opacity:1;transform:translateX(-50%);filter:blur(0)}}
 
-.linkrow{position:absolute;z-index:1;top:51.1vh;left:50%;transform:translateX(-50%);
+.linkrow{position:absolute;z-index:1;top:44vh;left:50%;transform:translateX(-50%);
   display:flex;gap:2.1vw;font-size:max(10px,.74vw);font-weight:500;color:var(--mut);white-space:nowrap;
   opacity:0;animation:rowIn .9s cubic-bezier(.2,.8,.2,1) .85s forwards}
 @keyframes rowIn{from{opacity:0;transform:translateX(-50%) translateY(1.2vh)}to{opacity:1;transform:translateX(-50%)}}
@@ -428,7 +428,7 @@ button.filechip:hover{border-color:var(--gold)}
 @media (max-width:900px){
   .nav{left:5vw;right:5vw}
   .wordmark{--fs:min(30vh,17vw)}
-  .linkrow{gap:3.4vw;flex-wrap:wrap;justify-content:center;width:90vw;white-space:normal;top:49vh}
+  .linkrow{gap:3.4vw;flex-wrap:wrap;justify-content:center;width:90vw;white-space:normal;top:42vh}
   .hero-feats{flex-direction:column;gap:8px;align-items:flex-start;left:5vw;transform:none;bottom:2.6vh}
 }
 @media (max-width:760px){
