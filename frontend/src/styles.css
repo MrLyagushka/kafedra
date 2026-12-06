@@ -39,10 +39,11 @@ svg{display:block}
   opacity:0;animation:navIn .9s cubic-bezier(.2,.8,.2,1) .7s forwards}
 @keyframes navIn{from{opacity:0;transform:translateY(-1.2vh)}to{opacity:1;transform:none}}
 .logo{display:flex;align-items:center;gap:.7vw;background:none;border:0;color:var(--txt)}
-.logo-tile{width:2.1vw;height:2.4vw;min-width:22px;min-height:25px;background:var(--gold-deep);border-radius:.35vw;position:relative;flex:none}
-.logo-tile::after{content:"";position:absolute;left:32%;top:18%;width:24%;height:64%;background:var(--ink);border-radius:1px}
+.logo-text{position:relative}
+.logo-k{color:var(--gold-deep)}
 .logo-name{font-family:var(--serif);font-size:max(17px,1.55vw);line-height:1;text-align:left}
 .logo-sub{font-size:max(8px,.6vw);color:var(--mut);font-weight:400;margin-top:.25em;letter-spacing:.02em}
+.nav .logo-sub{position:absolute;top:100%;left:0;margin-top:.3em;white-space:nowrap}
 .nav-links{display:flex;gap:2.3vw;margin-left:2vw}
 .nav-links button{background:none;border:0;color:var(--txt);opacity:.88;font-size:inherit;font-weight:500;display:flex;align-items:center;gap:.35vw;padding:.4em 0;white-space:nowrap}
 .nav-links button:hover{opacity:1}
@@ -107,7 +108,6 @@ svg{display:block}
 .topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;
   padding:14px clamp(16px,4vw,44px);background:rgba(0,0,0,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .topbar .logo-name{font-size:20px}
-.topbar .logo-tile{width:22px;height:25px;border-radius:5px}
 .topbar .logo-sub{font-size:9px}
 .rolechip{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);
   border:1px solid rgba(201,180,143,.4);border-radius:999px;padding:4px 12px}

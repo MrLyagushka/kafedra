@@ -25,8 +25,7 @@ export default function Topbar({ u }) {
   return (
     <header className="topbar">
       <button className="logo" data-action="dash" aria-label="На главную" onClick={dash}>
-        <span className="logo-tile" aria-hidden="true"></span>
-        <span><span className="logo-name">Кафедра</span></span>
+        <span className="logo-text"><span className="logo-name"><span className="logo-k">К</span>афедра</span></span>
       </button>
       <span className="rolechip">{u.role === "tutor" ? "репетитор" : "ученик"}</span>
       <button className={"btn " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>

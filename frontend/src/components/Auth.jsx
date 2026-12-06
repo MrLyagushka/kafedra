@@ -27,7 +27,7 @@ export default function Auth() {
 
   return (
     <div className="authwrap"><div className="authcard">
-      <div className="logo"><span className="logo-tile"></span><span><span className="logo-name">Кафедра</span><span className="logo-sub" style={{ display: "block" }}>платформа репетиторов</span></span></div>
+      <div className="logo"><span className="logo-text"><span className="logo-name"><span className="logo-k">К</span>афедра</span><span className="logo-sub" style={{ display: "block" }}>платформа репетиторов</span></span></div>
       <h1>{t === "login" ? "С возвращением" : "Создайте аккаунт"}</h1>
       <p className="sub">{t === "login" ? "Войдите, чтобы продолжить занятия." : "Репетитор — создавайте курсы и ведите учеников. Ученик — занимайтесь и сдавайте ДЗ."}</p>
       <div className="authtabs">

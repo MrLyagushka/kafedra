@@ -13,8 +13,7 @@ export default function Landing() {
     <section id="landing" className={state.screen === "landing" ? "" : "gone"} aria-label="Кафедра — платформа для репетиторов">
       <nav className="nav" aria-label="Главная навигация">
         <button className="logo" data-action="go-auth" data-tab="register" aria-label="Кафедра — начать" onClick={() => goAuth("register")}>
-          <span className="logo-tile" aria-hidden="true"></span>
-          <span><span className="logo-name">Кафедра</span><span className="logo-sub" style={{ display: "block" }}>платформа репетиторов</span></span>
+          <span className="logo-text"><span className="logo-name"><span className="logo-k">К</span>афедра</span><span className="logo-sub">платформа репетиторов</span></span>
         </button>
         <div className="nav-links">
           {NAV.map(([f, label]) => (
