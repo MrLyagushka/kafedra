@@ -54,7 +54,7 @@ svg{display:block}
 .pill:hover{transform:translateY(-1px)}
 
 .wordmark{position:absolute;z-index:1;left:50%;transform:translateX(-50%);
-  --fs:min(38vh,20.5vw);top:calc(46.5vh - var(--fs)*.82);
+  --fs:min(24vh,13vw);top:16vh;
   font:400 var(--fs)/1 var(--serif);letter-spacing:-.02em;color:#fff;white-space:nowrap;
   opacity:0;animation:markIn 1.4s cubic-bezier(.2,.8,.2,1) .15s forwards}
 @keyframes markIn{from{opacity:0;transform:translateX(-50%) translateY(4vh);filter:blur(14px)}to{opacity:1;transform:translateX(-50%);filter:blur(0)}}
