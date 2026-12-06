@@ -81,7 +81,7 @@ svg{display:block}
 .bscale{width:var(--bw2);height:var(--bh2);transform:scale(.5);transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
 .b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
 .bface{position:absolute;backface-visibility:hidden}
-.f-cover{inset:0;transform:translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px;overflow:hidden;
+.f-cover{inset:0;transform:translateZ(calc(var(--d)/2));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px}
 .f-spine{width:var(--d2);height:100%;left:50%;top:0;margin-left:calc(var(--d2)/-2);
