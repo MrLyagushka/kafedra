@@ -1,8 +1,9 @@
 """Сдачи работ и оценивание (оценка привязана к версии с MAX(idx))."""
 import json
 
-from ..helpers import (ApiError, course_or_404, enrolled, ensure_baseline_version,
-                       file_meta, notify, now_ms, save_files, to_int, uid)
+from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
+                       ensure_baseline_version, file_meta, notify, now_ms,
+                       save_files, to_int, uid)
 
 
 def submit(ctx):
@@ -57,8 +58,10 @@ def submit(ctx):
         c.execute("INSERT INTO submissions VALUES(?,?,?,?,?,NULL,'',NULL,0)",
                   (sub_id, hw["id"], user["id"], text, now_ms()))
     for fid in b.get("removeFileIds") or []:
-        c.execute("DELETE FROM files WHERE id=? AND owner_type='submission' AND owner_id=? AND uploader_id=?",
-                  (fid, sub_id, user["id"]))
+        own = c.execute("SELECT id FROM files WHERE id=? AND owner_type='submission' AND owner_id=? AND uploader_id=?",
+                        (fid, sub_id, user["id"])).fetchone()
+        if own:
+            delete_file_rows(c, [own["id"]])  # строка + копия на диске
     save_files(c, "submission", sub_id, user["id"], b.get("addFiles"))
     names = [f["name"] for f in file_meta(c, "submission", sub_id)]
     vidx = (c.execute("SELECT COALESCE(MAX(idx),0) FROM submission_versions WHERE sub_id=?",

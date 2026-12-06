@@ -17,7 +17,8 @@ def create_lessons(ctx):
         raise ApiError("Укажите дату и время занятия")
     d0 = datetime.date.fromisoformat(date)
     series = b.get("series") or {}
-    count = to_int(series.get("count") or 1, "Некорректное число занятий")
+    raw_count = series.get("count")
+    count = to_int(1 if raw_count is None else raw_count, "Некорректное число занятий")
     until = series.get("until") or None
     topics = [str(t).strip()[:100] for t in (series.get("topics") or []) if str(t).strip()]
     if not topic and not topics:

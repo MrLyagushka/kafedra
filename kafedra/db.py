@@ -1,7 +1,10 @@
 """Схема SQLite (11 таблиц) и подключение."""
+import os
 import sqlite3
 
-from .config import DB_PATH
+from .auth import SESSION_TTL_MS
+from .config import DB_PATH, uploads_dir
+from .helpers import now_ms
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -82,6 +85,37 @@ def init_db(db_path=None):
             c.execute("ALTER TABLE lessons ADD COLUMN series_id TEXT")
         if "series_idx" not in lcols:
             c.execute("ALTER TABLE lessons ADD COLUMN series_idx INTEGER NOT NULL DEFAULT 0")
+        # сессии: TTL (expires_at); старым строкам — TTL от created_at
+        scols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
+        if "expires_at" not in scols:
+            c.execute("ALTER TABLE sessions ADD COLUMN expires_at INTEGER")
+        c.execute("UPDATE sessions SET expires_at=created_at+? WHERE expires_at IS NULL",
+                  (SESSION_TTL_MS,))
+        c.execute("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at<?",
+                  (now_ms(),))
+        # файлы: BLOB → диск (storage='disk', data пустой)
+        fcols = [r[1] for r in c.execute("PRAGMA table_info(files)")]
+        if "storage" not in fcols:
+            c.execute("ALTER TABLE files ADD COLUMN storage TEXT NOT NULL DEFAULT 'blob'")
+        migrate_files(c, uploads_dir(db_path))
         c.commit()
     finally:
         c.close()
+
+
+def migrate_files(c, uploads):
+    """Идемпотентный перенос BLOB-файлов на диск: storage='blob' → 'disk'.
+
+    Уже мигрированные строки (storage='disk') не трогаются. Если файл на
+    диске уже есть (сбой между записью и UPDATE) — он сохраняется.
+    """
+    rows = c.execute("SELECT id,data FROM files WHERE storage='blob' AND length(data)>0").fetchall()
+    if not rows:
+        return
+    os.makedirs(uploads, exist_ok=True)
+    for r in rows:
+        path = os.path.join(uploads, r["id"])
+        if not os.path.exists(path):
+            with open(path, "wb") as f:
+                f.write(r["data"])
+        c.execute("UPDATE files SET storage='disk', data=X'' WHERE id=?", (r["id"],))

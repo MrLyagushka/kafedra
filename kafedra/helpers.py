@@ -7,6 +7,8 @@ import re
 import secrets
 import time
 
+from . import config
+
 
 class ApiError(Exception):
     """Ошибка API → JSON {"error": ...} с HTTP-кодом code."""
@@ -17,12 +19,16 @@ class ApiError(Exception):
 
 
 class RawResponse:
-    """Не-JSON ответ (например, скачивание файла): тело + заголовки."""
+    """Не-JSON ответ (например, скачивание файла): тело + заголовки.
 
-    def __init__(self, data, ctype, headers=None):
+    path — файл на диске для стриминга вместо data (data тогда None).
+    """
+
+    def __init__(self, data, ctype, headers=None, path=None):
         self.data = data
         self.ctype = ctype
         self.headers = headers or {}
+        self.path = path
 
 
 def now_ms():
@@ -110,11 +116,17 @@ def file_meta(c, owner_type, owner_id):
 
 
 def save_files(c, owner_type, owner_id, uploader, items):
+    """Файлы на диск (uploads/<id>), метаданные в SQLite (storage='disk').
+
+    Сначала валидируются ВСЕ элементы, затем запись — чтобы отказ не
+    оставлял осиротевших файлов на диске.
+    """
     items = items or []
     existing = c.execute("SELECT COUNT(*) FROM files WHERE owner_type=? AND owner_id=?",
                          (owner_type, owner_id)).fetchone()[0]
     if existing + len(items) > MAX_FILES:
         raise ApiError(f"Не больше {MAX_FILES} файлов")
+    prepared = []
     for it in items:
         name = os.path.basename(str(it.get("name") or "file"))[:120]
         try:
@@ -125,10 +137,30 @@ def save_files(c, owner_type, owner_id, uploader, items):
             raise ApiError(f"Пустой файл «{name}»")
         if len(data) > MAX_FILE_SIZE:
             raise ApiError(f"Файл «{name}» больше 10 МБ")
-        c.execute("INSERT INTO files VALUES(?,?,?,?,?,?,?,?,?)",
-                  (uid(), owner_type, owner_id, name,
-                   str(it.get("mime") or "application/octet-stream"),
-                   len(data), data, uploader, now_ms()))
+        prepared.append((uid(), name, str(it.get("mime") or "application/octet-stream"), data))
+    if prepared:
+        uploads = config.uploads_dir()
+        os.makedirs(uploads, exist_ok=True)
+        for fid, name, mime, data in prepared:
+            with open(os.path.join(uploads, fid), "wb") as f:
+                f.write(data)
+            c.execute("INSERT INTO files VALUES(?,?,?,?,?,?,?,?,?,?)",
+                      (fid, owner_type, owner_id, name, mime,
+                       len(data), b"", uploader, now_ms(), "disk"))
+
+
+def delete_file_rows(c, ids):
+    """Удалить строки files вместе с копиями на диске."""
+    for fid in ids:
+        r = c.execute("SELECT storage FROM files WHERE id=?", (fid,)).fetchone()
+        if not r:
+            continue
+        c.execute("DELETE FROM files WHERE id=?", (fid,))
+        if r["storage"] == "disk":
+            try:
+                os.unlink(os.path.join(config.uploads_dir(), fid))
+            except FileNotFoundError:
+                pass
 
 
 # ---------- версии сдач ----------

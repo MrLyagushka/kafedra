@@ -2,7 +2,7 @@
 import json
 
 from ..helpers import (ApiError, course_or_404, enrolled, file_meta, notify,
-                       now_ms, save_files, uid)
+                       now_ms, save_files, uid, valid_date, valid_time)
 
 
 def create_homework(ctx):
@@ -30,6 +30,9 @@ def create_homework(ctx):
                           "correct": correct, "files": item.get("files") or []})
     if not title or not due or (kind == "text" and not desc):
         raise ApiError("Заполните название, задание и дедлайн")
+    due_date, _, due_time = due.partition("T")
+    if not valid_date(due_date) or (due_time and not valid_time(due_time)):
+        raise ApiError("Некорректный дедлайн — укажите дату YYYY-MM-DD и время HH:MM")
     if kind == "test" and not questions:
         raise ApiError("Добавьте хотя бы один вопрос")
     if len(questions) > 30:

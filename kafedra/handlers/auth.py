@@ -2,7 +2,7 @@
 import json
 import re
 
-from ..auth import check_pass, hash_pass, new_session
+from ..auth import check_pass, hash_pass, needs_rehash, new_session
 from ..helpers import ApiError, notify, now_ms, uid
 from ..state import seed_demo
 
@@ -37,15 +37,17 @@ def login(ctx):
     row = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
     if not row or not check_pass(str(b.get("pass") or ""), row["pass"]):
         raise ApiError("Неверный email или пароль", 401)
-    if row["pass"].startswith("legacy:"):
+    # прозрачный рехеш: legacy и старый sha256-формат → pbkdf2
+    if needs_rehash(row["pass"]):
         c.execute("UPDATE users SET pass=? WHERE id=?",
                   (hash_pass(str(b.get("pass"))), row["id"]))
     return new_session(c, row["id"])
 
 
 def logout(ctx):
+    user = ctx.auth()  # без токена / с протухшим токеном → 401
     h = ctx.headers.get("Authorization") or ""
-    ctx.c.execute("DELETE FROM sessions WHERE token=?", (h[7:],))
+    ctx.c.execute("DELETE FROM sessions WHERE token=? AND user_id=?", (h[7:], user["id"]))
     return {"ok": True}
 
 

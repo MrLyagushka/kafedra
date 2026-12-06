@@ -1,7 +1,8 @@
 """Курсы: создание, подключение по коду, отключение ученика."""
 import secrets
 
-from ..helpers import ApiError, course_or_404, enrolled, notify, now_ms, uid
+from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
+                       notify, now_ms, uid)
 
 
 def create_course(ctx):
@@ -53,6 +54,15 @@ def remove_student(ctx):
     sid = b.get("studentId")
     c.execute("DELETE FROM enrollments WHERE course_id=? AND student_id=?", (course["id"], sid))
     c.execute("DELETE FROM lessons WHERE course_id=? AND student_id=?", (course["id"], sid))
+    # осиротевшие файлы сдач удаляем вместе со строками (и с диска)
+    sub_ids = [r["id"] for r in c.execute(
+        "SELECT id FROM submissions WHERE student_id=? AND hw_id IN (SELECT id FROM homeworks WHERE course_id=?)",
+        (sid, course["id"]))]
+    if sub_ids:
+        ph = ",".join("?" * len(sub_ids))
+        fids = [r["id"] for r in c.execute(
+            f"SELECT id FROM files WHERE owner_type='submission' AND owner_id IN ({ph})", sub_ids)]
+        delete_file_rows(c, fids)
     c.execute("DELETE FROM submission_versions WHERE sub_id IN (SELECT id FROM submissions WHERE student_id=? AND hw_id IN (SELECT id FROM homeworks WHERE course_id=?))", (sid, course["id"]))
     c.execute("DELETE FROM submissions WHERE student_id=? AND hw_id IN (SELECT id FROM homeworks WHERE course_id=?)", (sid, course["id"]))
     notify(c, sid, f"Вы отключены от курса «{course['title']}».", "info")

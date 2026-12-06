@@ -16,8 +16,9 @@ server.py не импортируется, формат хешей пароле�
 проходить и до, и после исправления — подробности в отчёте):
   * do_DELETE не ловит ApiError: неавторизованный/чужой/несуществующий DELETE
     /api/lessons/<id> рвёт соединение без HTTP-ответа вместо 401/403/404.
-  * /api/state отдаёт ВСЕХ пользователей, курсы (с кодами), занятия, ДЗ и сдачи
-    всех учеников любому авторизованному — фильтрация только на фронтенде.
+  * /api/state раньше отдаёт ВСЕХ пользователей, курсы (с кодами), занятия, ДЗ
+    и сдачи всех учеников любому авторизованному — ИСПРАВЛЕНО: state фильтруется
+    по правам (см. tests/test_security.py).
   * /api/grade без grade или с нечисловым grade -> 500 вместо 400.
   * /api/lessons: дата/time, проходящие regex, но невалидные календарно
     («2026-02-30», «17:60») -> 500 вместо 400.
@@ -1348,8 +1349,10 @@ class TestRemoveStudent(ApiTestCase):
         self.assertIsNone(self.find(db["enrollments"], courseId=sc.course, studentId=sc.student_id))
         self.assertEqual([l for l in db["lessons"] if l["courseId"] == sc.course], [])
         self.assertEqual([s for s in db["submissions"] if s["studentId"] == sc.student_id], [])
-        # само ДЗ остаётся у курса
-        self.assertIsNotNone(self.find(db["homeworks"], id=hid))
+        # само ДЗ остаётся у курса (видит репетитор; отключённый ученик больше
+        # не видит курс и его ДЗ — /api/state фильтруется по правам)
+        self.assertIsNone(self.find(db["homeworks"], id=hid))
+        self.assertIsNotNone(self.find(self.state(sc.tutor)["db"]["homeworks"], id=hid))
         self.assertTrue(self.has_notif(sc.student, kind="info", contains="Вы отключены от курса"))
         # сдача больше невозможна
         self.err("POST", "/api/submissions", 403, {"hwId": hid, "text": "ещё ответ"}, sc.student)

@@ -9,11 +9,12 @@ CLI-аргументы приоритетнее env KAFEDRA_PORT/KAFEDRA_HOST; �
 import argparse
 import json
 import os
+import shutil
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from kafedra import handlers, static
+from kafedra import handlers, ratelimit, static
 from kafedra.config import DB_PATH
 from kafedra.context import Ctx
 from kafedra.db import conn, init_db
@@ -27,7 +28,22 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ---------- helpers ----------
-    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None, path=None):
+        if path is not None:
+            # стриминг файла с диска (uploads/), без загрузки в память
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(os.path.getsize(path)))
+                self.send_header("Cache-Control", "no-store")
+                for k, v in (extra or {}).items():
+                    self.send_header(k, v)
+                self.end_headers()
+                with open(path, "rb") as f:
+                    shutil.copyfileobj(f, self.wfile, 64 * 1024)
+            except (BrokenPipeError, ConnectionResetError, FileNotFoundError):
+                pass
+            return
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         try:
             self.send_response(code)
@@ -77,6 +93,8 @@ class Handler(BaseHTTPRequestHandler):
             handler, params = handlers.resolve(method, path)
             if handler is None:
                 raise ApiError("Неизвестный метод API" if method == "POST" else "Не найдено", 404)
+            if method == "POST" and path in ("/api/login", "/api/register", "/api/demo"):
+                ratelimit.check(self.client_address[0])
             body = self._body() if method == "POST" else {}
             c = conn()
             try:
@@ -85,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 c.close()
             if isinstance(result, RawResponse):
-                return self._send(200, result.data, result.ctype, result.headers)
+                return self._send(200, result.data, result.ctype, result.headers, path=result.path)
             return self._send(200, result)
         except ApiError as e:
             return self._send(e.code, {"error": str(e)})

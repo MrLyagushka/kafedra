@@ -10,27 +10,56 @@ from .helpers import (file_meta, notify, now_ms, pub_user, run_reminders,
 
 
 def state(c, user):
+    """Состояние, отфильтрованное по правам пользователя.
+
+    Видны только свои курсы (репетитор) / подключённые (ученик), участники
+    этих курсов (репетитор↔ученик), свои занятия/ДЗ/сдачи и уведомления.
+    Форма ответа и имена полей сохранены — React-стор фильтрует клиентски.
+    """
     run_reminders(c)
-    users = [pub_user(r) for r in c.execute("SELECT * FROM users")]
+    me = user["id"]
+    tutor_courses = {r["id"] for r in c.execute(
+        "SELECT id FROM courses WHERE tutor_id=?", (me,))}
+    joined = {r["course_id"] for r in c.execute(
+        "SELECT course_id FROM enrollments WHERE student_id=?", (me,))}
+    my_courses = tutor_courses | joined
+    all_courses = c.execute("SELECT * FROM courses").fetchall()
     courses = [{"id": r["id"], "tutorId": r["tutor_id"], "title": r["title"],
                 "subject": r["subject"], "desc": r["descr"], "code": r["code"],
                 "createdAt": r["created_at"]}
-               for r in c.execute("SELECT * FROM courses")]
-    enrollments = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
-                    "joinedAt": r["joined_at"]}
-                   for r in c.execute("SELECT * FROM enrollments")]
+               for r in all_courses if r["id"] in my_courses]
+    # пользователи: сам + репетиторы моих курсов + ученики моих (репетиторских) курсов
+    visible_users = {me} | {r["tutor_id"] for r in all_courses if r["id"] in my_courses}
+    enrollments = []
+    for r in c.execute("SELECT * FROM enrollments"):
+        if r["course_id"] not in my_courses:
+            continue
+        if r["course_id"] in tutor_courses:
+            visible_users.add(r["student_id"])
+        elif r["student_id"] != me:
+            continue
+        enrollments.append({"id": r["id"], "courseId": r["course_id"],
+                            "studentId": r["student_id"], "joinedAt": r["joined_at"]})
+    users = [pub_user(r) for r in c.execute("SELECT * FROM users")
+             if r["id"] in visible_users]
     lessons = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
                 "date": r["date"], "time": r["time"], "duration": r["duration"],
                 "topic": r["topic"], "reminded": bool(r["reminded"]),
                 "seriesId": r["series_id"], "seriesIdx": r["series_idx"]}
-               for r in c.execute("SELECT * FROM lessons")]
-    tutors = {r["id"]: r["tutor_id"] for r in c.execute("SELECT id,tutor_id FROM courses")}
+               for r in c.execute("SELECT * FROM lessons")
+               if r["course_id"] in tutor_courses
+               or (r["student_id"] == me and r["course_id"] in my_courses)]
+    tutors = {r["id"]: r["tutor_id"] for r in all_courses}
     homeworks = []
     for r in c.execute("SELECT * FROM homeworks"):
+        if r["course_id"] not in my_courses:
+            continue
+        if r["course_id"] not in tutor_courses and r["student_id"] not in (None, me):
+            continue
         # правильные ответы видны репетитору и ученику только после сдачи работы
-        may_see = tutors.get(r["course_id"]) == user["id"] or c.execute(
+        may_see = tutors.get(r["course_id"]) == me or c.execute(
             "SELECT 1 FROM submissions WHERE hw_id=? AND student_id=?",
-            (r["id"], user["id"])).fetchone()
+            (r["id"], me)).fetchone()
         qs = []
         for q in c.execute("SELECT * FROM questions WHERE hw_id=? ORDER BY idx", (r["id"],)):
             qd = {"id": q["id"], "text": q["text"], "qtype": q["qtype"],
@@ -44,12 +73,14 @@ def state(c, user):
                           "createdAt": r["created_at"], "kind": r["kind"],
                           "allowEdit": r["allow_edit"], "questions": qs,
                           "files": file_meta(c, "hw", r["id"])})
+    hw_course = {r["id"]: r["course_id"] for r in c.execute("SELECT id,course_id FROM homeworks")}
     submissions = [{"id": r["id"], "hwId": r["hw_id"], "studentId": r["student_id"],
                     "text": r["text"], "submittedAt": r["submitted_at"], "grade": r["grade"],
                     "comment": r["comment"], "gradedAt": r["graded_at"], "edits": r["edits"],
                     "files": file_meta(c, "submission", r["id"]),
                     "versions": sub_versions(c, r)}
-                   for r in c.execute("SELECT * FROM submissions")]
+                   for r in c.execute("SELECT * FROM submissions")
+                   if r["student_id"] == me or hw_course.get(r["hw_id"]) in tutor_courses]
     notifications = [{"id": r["id"], "userId": r["user_id"], "text": r["text"],
                       "kind": r["kind"], "read": bool(r["read"]),
                       "createdAt": r["created_at"],
@@ -71,8 +102,11 @@ def seed_demo(c):
     tutor = uid()
     student = uid()
     t = now_ms()
-    c.execute("INSERT INTO users VALUES(?,?,?,?,?,?)",
-              (tutor, "Анна Соколова", "demo@kafedra.ru", hash_pass("demo123"), "tutor", t))
+    # OR IGNORE + rowcount: параллельный демо-вход уже сеет — не дублируем
+    cur = c.execute("INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?)",
+                    (tutor, "Анна Соколова", "demo@kafedra.ru", hash_pass("demo123"), "tutor", t))
+    if cur.rowcount == 0:
+        return
     c.execute("INSERT INTO users VALUES(?,?,?,?,?,?)",
               (student, "Иван Петров", "student@kafedra.ru", hash_pass("demo123"), "student", t))
     course = uid()

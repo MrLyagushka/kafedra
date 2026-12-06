@@ -1,6 +1,8 @@
 """Скачивание файлов (GET /api/files/<id>, авторизация Bearer или ?token=)."""
+import os
 from urllib.parse import quote
 
+from .. import config
 from ..helpers import ApiError, RawResponse, course_or_404, enrolled
 
 
@@ -26,6 +28,10 @@ def download(ctx):
         allowed = sub and (sub["student_id"] == user["id"] or (course and course["tutor_id"] == user["id"]))
     if not allowed:
         raise ApiError("Нет доступа к файлу", 403)
-    return RawResponse(
-        f["data"], f["mime"],
-        {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(f["name"])})
+    hdrs = {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(f["name"])}
+    if f["storage"] == "disk":
+        path = os.path.join(config.uploads_dir(), f["id"])
+        if not os.path.isfile(path):
+            raise ApiError("Файл не найден", 404)
+        return RawResponse(None, f["mime"], hdrs, path=path)  # стриминг с диска
+    return RawResponse(f["data"], f["mime"], hdrs)

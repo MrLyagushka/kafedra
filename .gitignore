@@ -2,6 +2,7 @@
 kafedra.db
 kafedra.db-shm
 kafedra.db-wal
+uploads/
 backups/
 logs/
 .run/
