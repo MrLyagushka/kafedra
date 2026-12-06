@@ -43,7 +43,6 @@ svg{display:block}
 .logo-k{color:var(--gold-deep)}
 .logo-name{font-family:var(--serif);font-size:max(17px,1.55vw);line-height:1;text-align:left}
 .logo-sub{font-size:max(8px,.6vw);color:var(--mut);font-weight:400;margin-top:.25em;letter-spacing:.02em}
-.nav .logo-sub{position:absolute;top:100%;left:0;margin-top:.3em;white-space:nowrap}
 .nav-links{display:flex;gap:2.3vw;margin-left:2vw}
 .nav-links button{background:none;border:0;color:var(--txt);opacity:.88;font-size:inherit;font-weight:500;display:flex;align-items:center;gap:.35vw;padding:.4em 0;white-space:nowrap}
 .nav-links button:hover{opacity:1}
