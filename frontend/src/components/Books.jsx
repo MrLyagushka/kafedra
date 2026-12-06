@@ -66,9 +66,9 @@ export default function Books() {
       s.setProperty("--bw", "clamp(88px, 12vw, 185px)");
       s.setProperty("--bh", "calc(var(--bw) * 1.5)");
       s.setProperty("--d", "calc(var(--bw) * .16)");
-      s.setProperty("--bw2", "calc(var(--bw) * 2)");
-      s.setProperty("--bh2", "calc(var(--bh) * 2)");
-      s.setProperty("--d2", "calc(var(--d) * 2)");
+      s.setProperty("--bw2", "var(--bw)");
+      s.setProperty("--bh2", "var(--bh)");
+      s.setProperty("--d2", "var(--d)");
       centers = wrappers.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     }
     measure();
@@ -112,7 +112,7 @@ export default function Books() {
           v[i] += ((introTarget - y[i]) * K - v[i] * C) * h; y[i] += v[i] * h;
           lv[i] += ((liftTarget - lift[i]) * K - lv[i] * C) * h; lift[i] += lv[i] * h;
         }
-        rises[i].style.transform = `translateY(${(y[i] - lift[i]).toFixed(2)}px) translateZ(${(lift[i] * 0.35).toFixed(2)}px) rotateX(${(-lv[i] * 0.012).toFixed(3)}deg)`;
+        rises[i].style.transform = `translateY(${(y[i] - lift[i]).toFixed(2)}px)`;
       }
     }
     raf = requestAnimationFrame(frame);
@@ -132,7 +132,7 @@ export default function Books() {
         return (
           <div className="bookw" data-i={i} key={i}
             style={{ left: `calc(84vw - ${i * 6}vw)`, top: `calc(63vh - ${i * 1.05}vh)`, zIndex: 200 - i, transform: `scale(${(1 - i * 0.02).toFixed(3)})` }}>
-            <div className="brise"><div className="bscale"><div className="b3d">
+            <div className="brise"><div className="b3d">
               <div className="bface f-pages"></div>
               <div className="bface f-top"></div>
               <div className="bface f-spine" style={{ background: shade(b.bg, 0.62) }}></div>
@@ -147,7 +147,7 @@ export default function Books() {
                   </div>
                 </div>
               </div>
-            </div></div></div>
+            </div></div>
           </div>
         );
       })}

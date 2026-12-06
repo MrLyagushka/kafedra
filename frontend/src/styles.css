@@ -76,9 +76,8 @@ svg{display:block}
 /* ---- books ---- */
 #books{position:absolute;inset:0;z-index:2;pointer-events:none;perspective:1600px}
 .bookw{position:absolute;width:var(--bw);height:var(--bh);transform-style:preserve-3d}
-.brise{width:100%;height:100%;transform-style:preserve-3d}
-/* книги рисуются в 2x и уменьшаются вдвое: растер 3D-слоя не пикселит при наклоне и волне */
-.bscale{width:var(--bw2);height:var(--bh2);transform:scale(.5);transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
+.brise{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+/* размеры книг = экранные 1x: растер композитного слоя совпадает с экранным масштабом */
 .b3d{position:relative;width:var(--bw2);height:var(--bh2);transform-style:preserve-3d;transform:rotateY(24deg)}
 .bface{position:absolute;backface-visibility:hidden}
 .f-cover{inset:0;transform:translateZ(calc(var(--d)/2));
@@ -86,12 +85,12 @@ svg{display:block}
 .f-back{inset:0;transform:rotateY(180deg) translateZ(calc(var(--d)/2));border-radius:2px 5px 5px 2px}
 .f-spine{width:var(--d2);height:100%;left:50%;top:0;margin-left:calc(var(--d2)/-2);
   transform:rotateY(-90deg) translateZ(calc(var(--bw2)/2));border-radius:4px}
-.f-pages{width:var(--d2);height:calc(100% - 12px);left:50%;top:6px;margin-left:calc(var(--d2)/-2);
-  transform:rotateY(90deg) translateZ(calc(var(--bw2)/2 - 4px));
-  background:repeating-linear-gradient(90deg,#efe7d6 0 2px,#e3dac6 2px 4px)}
-.f-top{width:calc(100% - 8px);height:var(--d2);left:4px;top:50%;margin-top:calc(var(--d2)/-2);
-  transform:rotateX(90deg) translateZ(calc(var(--bh2)/2 - 4px));
-  background:repeating-linear-gradient(0deg,#efe7d6 0 2px,#e3dac6 2px 4px)}
+.f-pages{width:var(--d2);height:calc(100% - 6px);left:50%;top:3px;margin-left:calc(var(--d2)/-2);
+  transform:rotateY(90deg) translateZ(calc(var(--bw2)/2 - 2px));
+  background:repeating-linear-gradient(90deg,#efe7d6 0 1px,#e3dac6 1px 2px)}
+.f-top{width:calc(100% - 4px);height:var(--d2);left:2px;top:50%;margin-top:calc(var(--d2)/-2);
+  transform:rotateX(90deg) translateZ(calc(var(--bh2)/2 - 2px));
+  background:repeating-linear-gradient(0deg,#efe7d6 0 1px,#e3dac6 1px 2px)}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
   padding:9% 8%;overflow:hidden;text-rendering:optimizeLegibility}
 .cover svg{shape-rendering:geometricPrecision}
