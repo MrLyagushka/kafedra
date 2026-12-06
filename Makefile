@@ -15,7 +15,7 @@ restart:
 
 rebuild:
 	docker compose down
-    docker system prune -a -f
+	docker system prune -a -f
 	docker compose up -d --build
 
 status:
