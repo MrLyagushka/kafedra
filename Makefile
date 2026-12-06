@@ -14,9 +14,9 @@ restart:
 	docker compose restart
 
 rebuild:
-        docker compose down
-        docker system prune -a -f
-        docker compose up -d --build
+	docker compose down
+    docker system prune -a -f
+	docker compose up -d --build
 
 status:
 	docker compose ps
