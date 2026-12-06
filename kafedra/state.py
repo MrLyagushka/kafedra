@@ -45,7 +45,8 @@ def state(c, user):
     lessons = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
                 "date": r["date"], "time": r["time"], "duration": r["duration"],
                 "topic": r["topic"], "reminded": bool(r["reminded"]),
-                "seriesId": r["series_id"], "seriesIdx": r["series_idx"]}
+                "seriesId": r["series_id"], "seriesIdx": r["series_idx"],
+                "status": r["status"]}
                for r in c.execute("SELECT * FROM lessons")
                if r["course_id"] in tutor_courses
                or (r["student_id"] == me and r["course_id"] in my_courses)]

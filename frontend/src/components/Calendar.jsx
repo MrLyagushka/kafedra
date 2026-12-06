@@ -34,11 +34,13 @@ function calPeriodLabel() {
   return `${fmtDateShort(dstr(days[0]))} — ${fmtDateShort(dstr(days[days.length - 1]))}`;
 }
 
+const statusLabel = (st) => st === "cancelled" ? "Отменено" : st === "rescheduled" ? "Перенесено" : null;
+
 function CalChip({ l }) {
   const col = subjectColor(courseById(l.courseId)?.subject);
   return (
-    <button className={"cal-chip" + (lessonDT(l) < new Date() ? " past" : "")} style={{ "--cc": col }} data-action="open-lesson" data-id={l.id} onClick={(e) => { e.stopPropagation(); openLesson(l.id); }}>
-      <b>{l.time}</b>{l.topic}
+    <button className={"cal-chip" + (lessonDT(l) < new Date() ? " past" : "") + (l.status ? " " + l.status : "")} style={{ "--cc": col }} data-action="open-lesson" data-id={l.id} onClick={(e) => { e.stopPropagation(); openLesson(l.id); }}>
+      <b>{l.time}</b>{l.status ? <span className="cal-flag">{statusLabel(l.status)}</span> : null}<span className="cc-topic">{l.topic}</span>
     </button>
   );
 }
@@ -105,8 +107,8 @@ function CalTime({ u, ls, days }) {
                 const col = subjectColor(courseById(l.courseId)?.subject);
                 const s = userById(l.studentId);
                 return (
-                  <button className={"cal-event" + (lessonDT(l) < now ? " past" : "")} style={{ "--cc": col, top: top + "px", height: height + "px", left: `calc(${li * 100 / n}% + 2px)`, width: `calc(${100 / n}% - 6px)` }} data-action="open-lesson" data-id={l.id} key={l.id} onClick={() => openLesson(l.id)}>
-                    <span className="ce-t">{l.time} · {l.duration} мин</span><span className="ce-topic">{l.topic}</span><span className="ce-who">{s?.name || ""}</span>
+                  <button className={"cal-event" + (lessonDT(l) < now ? " past" : "") + (l.status ? " " + l.status : "")} style={{ "--cc": col, top: top + "px", height: height + "px", left: `calc(${li * 100 / n}% + 2px)`, width: `calc(${100 / n}% - 6px)` }} data-action="open-lesson" data-id={l.id} key={l.id} onClick={() => openLesson(l.id)}>
+                    <span className="ce-t">{l.time} · {l.duration} мин{l.status ? <> · <span className="cal-flag">{statusLabel(l.status)}</span></> : null}</span><span className="ce-topic">{l.topic}</span><span className="ce-who">{s?.name || ""}</span>
                   </button>
                 );
               })}

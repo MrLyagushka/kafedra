@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS lessons(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, student_id TEXT NOT NULL,
   date TEXT NOT NULL, time TEXT NOT NULL, duration INTEGER NOT NULL,
   topic TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0,
-  series_id TEXT, series_idx INTEGER NOT NULL DEFAULT 0);
+  series_id TEXT, series_idx INTEGER NOT NULL DEFAULT 0, status TEXT);
 CREATE TABLE IF NOT EXISTS homeworks(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, title TEXT NOT NULL,
   descr TEXT NOT NULL, due TEXT NOT NULL, student_id TEXT,
@@ -85,6 +85,8 @@ def init_db(db_path=None):
             c.execute("ALTER TABLE lessons ADD COLUMN series_id TEXT")
         if "series_idx" not in lcols:
             c.execute("ALTER TABLE lessons ADD COLUMN series_idx INTEGER NOT NULL DEFAULT 0")
+        if "status" not in lcols:
+            c.execute("ALTER TABLE lessons ADD COLUMN status TEXT")
         # сессии: TTL (expires_at); старым строкам — TTL от created_at
         scols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
         if "expires_at" not in scols:

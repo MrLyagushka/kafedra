@@ -7,7 +7,7 @@ import {
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
 } from "../utils.js";
-import { featureStart, editLesson, delLesson } from "../actions.js";
+import { featureStart, editLesson, delLesson, setLessonStatus } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
 import { HistoryBlock } from "./Course.jsx";
 
@@ -116,6 +116,22 @@ function LessonModal({ courseId, presetStudent, date, time }) {
   );
 }
 
+/* ---------- отметки занятия: «Отменено» / «Перенесено» ---------- */
+export const lessonStatusLabel = (st) => st === "cancelled" ? "Отменено" : st === "rescheduled" ? "Перенесено" : null;
+
+function LessonStatusControls({ l }) {
+  return (
+    <div className="field lesson-status-field">
+      <span className="hint">Отметка о занятии — видна ученику в расписании и календаре</span>
+      <div className="lesson-status-btns">
+        <button type="button" className={"btn btn-sm " + (l.status === "cancelled" ? "btn-danger" : "btn-ghost")} data-action="lesson-status" data-status="cancelled" data-id={l.id} onClick={() => setLessonStatus(l.id, "cancelled")}>Отменено</button>
+        <button type="button" className={"btn btn-sm " + (l.status === "rescheduled" ? "btn-blue" : "btn-ghost")} data-action="lesson-status" data-status="rescheduled" data-id={l.id} onClick={() => setLessonStatus(l.id, "rescheduled")}>Перенесено</button>
+        {l.status ? <button type="button" className="btn btn-ghost btn-sm" data-action="lesson-status" data-status="" data-id={l.id} onClick={() => setLessonStatus(l.id, null)}>Снять отметку</button> : null}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- LESSON view ---------- */
 function LessonViewModal({ lessonId }) {
   const l = db.lessons.find((x) => x.id === lessonId);
@@ -130,9 +146,11 @@ function LessonViewModal({ lessonId }) {
       <div className="subcard">
         <div className="who"><span className="timechip">{l.time}</span><span className="t">{l.duration} минут</span>
           {past ? <span className="status st-none">прошло</span> : <span className="status st-done">запланировано</span>}
+          {l.status ? <span className={"status " + (l.status === "cancelled" ? "st-late" : "st-resched")}>{lessonStatusLabel(l.status)}</span> : null}
           {chain.length ? <span className="status st-wait">серия: {l.seriesIdx + 1} из {chain.length}</span> : null}</div>
         <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · ученик: {s?.name || "—"}</div>
       </div>
+      {isTutor ? <LessonStatusControls l={l} /> : null}
       <div className="modal-actions">
         {isTutor ? <button className="btn btn-ghost" data-action="edit-lesson" data-id={l.id} onClick={() => editLesson(l.id)}><Ic name="cal" /> Изменить</button> : null}
         {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id)}><Ic name="trash" /> Отменить занятие</button> : null}
@@ -176,6 +194,7 @@ function LessonEditModal({ lessonId }) {
             <div className="hint">При переносе даты/времени остальные занятия цепочки сдвинутся на столько же; тема и длительность применятся ко всем выбранным.</div>
           </div>
         ) : null}
+        <LessonStatusControls l={l} />
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="check" /> Сохранить</button></div>
       </form>
     </>

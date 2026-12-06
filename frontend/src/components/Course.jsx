@@ -71,9 +71,10 @@ function StudentsTab({ c }) {
 function LessonRow({ c, l, isTutor, past }) {
   const s = userById(l.studentId);
   return (
-    <div className="row" style={past ? { opacity: 0.55 } : undefined}>
+    <div className={"row" + (l.status ? " " + l.status : "")} style={past ? { opacity: 0.55 } : undefined}>
       <span className="timechip">{l.time}</span>
       <div className="grow"><div className="t">{l.topic}</div><div className="d">{s?.name || "Ученик"} · {l.duration} мин</div></div>
+      {l.status ? <span className={"status " + (l.status === "cancelled" ? "st-late" : "st-resched")}>{l.status === "cancelled" ? "Отменено" : "Перенесено"}</span> : null}
       {isTutor ? (
         <div className="actions">
           <button className="btn btn-ghost btn-sm" data-action="edit-lesson" data-id={l.id} onClick={() => editLesson(l.id)}><Ic name="cal" /> Изменить</button>

@@ -20,6 +20,7 @@ ROUTES = {
     ("POST", "/api/remove-student"): courses.remove_student,
     ("POST", "/api/lessons"): lessons.create_lessons,
     ("POST", "/api/lessons/edit"): lessons.edit_lesson,
+    ("POST", "/api/lessons/status"): lessons.set_status,
     ("POST", "/api/homeworks"): homeworks.create_homework,
     ("POST", "/api/submissions"): submissions.submit,
     ("POST", "/api/grade"): submissions.grade,

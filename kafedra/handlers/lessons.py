@@ -94,6 +94,32 @@ def edit_lesson(ctx):
     return {"ok": True, "count": len(targets)}
 
 
+def set_status(ctx):
+    """Отметка «Отменено»/«Перенесено» (status) или её снятие (null/'')."""
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    l = c.execute("SELECT * FROM lessons WHERE id=?", (str(b.get("id") or ""),)).fetchone()
+    if not l:
+        raise ApiError("Занятие не найдено", 404)
+    course = course_or_404(c, l["course_id"], user, tutor_only=True)
+    raw = b.get("status")
+    status = None if raw is None or raw == "" else str(raw)
+    if status not in (None, "cancelled", "rescheduled"):
+        raise ApiError("Некорректный статус занятия", 400)
+    c.execute("UPDATE lessons SET status=? WHERE id=?", (status, l["id"]))
+    link = {"courseId": course["id"], "tab": "schedule"}
+    label = {"cancelled": "отменено", "rescheduled": "перенесено"}.get(status)
+    if label:
+        notify(c, l["student_id"],
+               f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отмечено: {label}.",
+               "lesson", link)
+    else:
+        notify(c, l["student_id"],
+               f"Отметка с занятия «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» снята.",
+               "lesson", link)
+    return {"ok": True, "status": status}
+
+
 def delete_lesson(ctx):
     c = ctx.c
     user = ctx.auth()

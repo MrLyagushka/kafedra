@@ -82,6 +82,15 @@ export async function delLesson(id) {
   catch (err) { toast(err.message, true); }
 }
 
+export async function setLessonStatus(id, status) {
+  try {
+    await api("/api/lessons/status", { id, status: status || null });
+    await refresh();
+    toast(status === "cancelled" ? "Занятие отмечено: отменено"
+      : status === "rescheduled" ? "Занятие отмечено: перенесено" : "Отметка снята");
+  } catch (err) { toast(err.message, true); }
+}
+
 export async function removeStudent(id) {
   const c = courseById(state.courseId);
   const s = userById(id);

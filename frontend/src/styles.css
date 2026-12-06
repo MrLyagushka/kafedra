@@ -134,6 +134,8 @@ svg{display:block}
 .btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
 .btn-danger{background:transparent;border:1px solid rgba(232,138,125,.45);color:var(--red)}
 .btn-danger:hover{background:rgba(232,138,125,.1)}
+.btn-blue{background:transparent;border:1px solid rgba(138,180,232,.45);color:var(--blue)}
+.btn-blue:hover{background:rgba(138,180,232,.1)}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none}
 
@@ -194,6 +196,13 @@ button.card:hover{border-color:rgba(201,180,143,.5);transform:translateY(-2px)}
 .st-done{background:rgba(95,211,154,.13);color:var(--green)}
 .st-none{background:rgba(255,255,255,.07);color:var(--mut)}
 .st-late{background:rgba(232,138,125,.13);color:var(--red)}
+.st-resched{background:rgba(138,180,232,.13);color:var(--blue)}
+/* отметки занятия в списках расписания */
+.row.cancelled .t{text-decoration:line-through;color:var(--mut)}
+.row.cancelled .timechip{color:var(--red);border-color:rgba(232,138,125,.45)}
+.row.rescheduled .timechip{color:var(--blue);border-color:rgba(138,180,232,.45)}
+.lesson-status-field{margin-top:14px}
+.lesson-status-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .gradechip{font:500 15px/1 var(--serif);color:var(--green);border:1px solid rgba(95,211,154,.4);border-radius:8px;padding:6px 10px;flex:none}
 
 .empty{border:1px dashed var(--line2);border-radius:var(--r);padding:44px 24px;text-align:center;color:var(--mut)}
@@ -372,6 +381,18 @@ button.filechip:hover{border-color:var(--gold)}
 .cal-event .ce-who{font-size:10.5px;color:var(--mut2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-event.past{opacity:.5}
 .cal-event:hover{border-color:var(--gold);z-index:3}
+/* отметки «Отменено»/«Перенесено» в календаре */
+.cal-flag{font-size:9.5px;font-weight:700;letter-spacing:.03em;margin-right:4px}
+.cal-chip.cancelled{border-left-color:var(--red);opacity:.6}
+.cal-chip.cancelled b,.cal-chip.cancelled .cal-flag{color:var(--red)}
+.cal-chip.cancelled .cc-topic{text-decoration:line-through;color:var(--mut)}
+.cal-chip.rescheduled{border-left-color:var(--blue)}
+.cal-chip.rescheduled b,.cal-chip.rescheduled .cal-flag{color:var(--blue)}
+.cal-event.cancelled{opacity:.6;border-left-color:var(--red)}
+.cal-event.cancelled .ce-t,.cal-event.cancelled .cal-flag{color:var(--red)}
+.cal-event.cancelled .ce-topic{text-decoration:line-through;color:var(--mut)}
+.cal-event.rescheduled{border-left-color:var(--blue)}
+.cal-event.rescheduled .ce-t,.cal-event.rescheduled .cal-flag{color:var(--blue)}
 .cal-now{position:absolute;left:0;right:0;height:2px;background:var(--red);z-index:4;pointer-events:none}
 .cal-now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--red)}
 @media (max-width:760px){
