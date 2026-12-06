@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS users(
   tutor_code TEXT);
 CREATE TABLE IF NOT EXISTS teacher_links(
   id TEXT PRIMARY KEY, tutor_id TEXT NOT NULL, student_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL, UNIQUE(tutor_id, student_id));
+  created_at INTEGER NOT NULL, paid INTEGER, paid_alerts TEXT,
+  UNIQUE(tutor_id, student_id));
 CREATE TABLE IF NOT EXISTS courses(
   id TEXT PRIMARY KEY, tutor_id TEXT NOT NULL, title TEXT NOT NULL,
   subject TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '', code TEXT UNIQUE NOT NULL,
@@ -92,12 +93,33 @@ def init_db(db_path=None):
             c.execute("ALTER TABLE lessons ADD COLUMN series_idx INTEGER NOT NULL DEFAULT 0")
         if "status" not in lcols:
             c.execute("ALTER TABLE lessons ADD COLUMN status TEXT")
-        # оплаченные занятия: paid (NULL = не задано), paid_alerts — высланные пороги
+        # оплаченные занятия: paid (NULL = не задано), paid_alerts — высланные пороги.
+        # Колонки enrollments добавляются для совместимости, но больше не используются
+        # (dormant, как files.data): счётчик живёт на связи репетитор↔ученик.
         ecols = [r[1] for r in c.execute("PRAGMA table_info(enrollments)")]
         if "paid" not in ecols:
             c.execute("ALTER TABLE enrollments ADD COLUMN paid INTEGER")
         if "paid_alerts" not in ecols:
             c.execute("ALTER TABLE enrollments ADD COLUMN paid_alerts TEXT")
+        tcols = [r[1] for r in c.execute("PRAGMA table_info(teacher_links)")]
+        if "paid" not in tcols:
+            c.execute("ALTER TABLE teacher_links ADD COLUMN paid INTEGER")
+        if "paid_alerts" not in tcols:
+            c.execute("ALTER TABLE teacher_links ADD COLUMN paid_alerts TEXT")
+        # перенос значений: link.paid = сумма enrollments.paid по курсам ЭТОГО
+        # репетитора (только не-NULL; все NULL → paid NULL). Маркер link.paid IS NULL
+        # защищает от повторного суммирования; старые колонки enrollments не чистим.
+        c.execute("""
+            UPDATE teacher_links SET paid=(
+                SELECT SUM(e.paid) FROM enrollments e
+                JOIN courses co ON co.id=e.course_id
+                WHERE co.tutor_id=teacher_links.tutor_id
+                  AND e.student_id=teacher_links.student_id AND e.paid IS NOT NULL)
+            WHERE paid IS NULL AND EXISTS(
+                SELECT 1 FROM enrollments e
+                JOIN courses co ON co.id=e.course_id
+                WHERE co.tutor_id=teacher_links.tutor_id
+                  AND e.student_id=teacher_links.student_id AND e.paid IS NOT NULL)""")
         # сессии: TTL (expires_at); старым строкам — TTL от created_at
         scols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
         if "expires_at" not in scols:

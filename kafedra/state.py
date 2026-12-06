@@ -30,7 +30,8 @@ def state(c, user):
                 "createdAt": r["created_at"]}
                for r in all_courses if r["id"] in my_courses]
     links = [{"id": r["id"], "tutorId": r["tutor_id"], "studentId": r["student_id"],
-              "createdAt": r["created_at"]}
+              "createdAt": r["created_at"],
+              "paid": r["paid"], "remaining": remaining_paid(c, r)}
              for r in c.execute(
                  "SELECT * FROM teacher_links WHERE tutor_id=? OR student_id=?", (me, me))]
     # пользователи: сам + репетиторы моих курсов + ученики моих (репетиторских) курсов
@@ -46,8 +47,7 @@ def state(c, user):
         elif r["student_id"] != me:
             continue
         enrollments.append({"id": r["id"], "courseId": r["course_id"],
-                            "studentId": r["student_id"], "joinedAt": r["joined_at"],
-                            "paid": r["paid"], "remaining": remaining_paid(c, r)})
+                            "studentId": r["student_id"], "joinedAt": r["joined_at"]})
     users = [pub_user(r) for r in c.execute("SELECT * FROM users")
              if r["id"] in visible_users]
     lessons = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
@@ -122,7 +122,8 @@ def seed_demo(c):
         return
     c.execute("INSERT INTO users(id,name,email,pass,role,created_at,tutor_code) VALUES(?,?,?,?,?,?,?)",
               (student, "Иван Петров", "student@kafedra.ru", hash_pass("demo123"), "student", t, None))
-    c.execute("INSERT INTO teacher_links VALUES(?,?,?,?)", (uid(), tutor, student, t))
+    c.execute("INSERT INTO teacher_links(id,tutor_id,student_id,created_at) VALUES(?,?,?,?)",
+              (uid(), tutor, student, t))
     course = uid()
     c.execute("INSERT INTO courses VALUES(?,?,?,?,?,?,?)",
               (course, tutor, "Математика ЕГЭ · профиль", "Математика",

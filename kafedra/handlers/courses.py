@@ -31,7 +31,7 @@ def join(ctx):
     if tutor:
         if linked(c, tutor["id"], user["id"]):
             raise ApiError("Вы уже привязаны к этому репетитору")
-        c.execute("INSERT INTO teacher_links VALUES(?,?,?,?)",
+        c.execute("INSERT INTO teacher_links(id,tutor_id,student_id,created_at) VALUES(?,?,?,?)",
                   (uid(), tutor["id"], user["id"], now_ms()))
         notify(c, tutor["id"], f"{user['name']} привязался к вам как ученик.", "student")
         notify(c, user["id"],
@@ -87,15 +87,18 @@ def unlink_student(ctx):
 
 
 def set_paid(ctx):
-    """Количество оплаченных занятий ученика в курсе (null — сброс)."""
+    """Количество оплаченных занятий ученика у репетитора (null — сброс).
+
+    Счётчик на связи репетитор↔ученик: занятия считаются во всех курсах
+    репетитора. Принимает абсолютное значение {studentId, paid}.
+    """
     c, b = ctx.c, ctx.body
     user = ctx.auth()
-    course = course_or_404(c, b.get("courseId"), user, tutor_only=True)
-    sid = b.get("studentId")
-    en = c.execute("SELECT * FROM enrollments WHERE course_id=? AND student_id=?",
-                   (course["id"], sid)).fetchone()
-    if not en:
-        raise ApiError("Ученик не подключён к курсу", 404)
+    if user["role"] != "tutor":
+        raise ApiError("Устанавливать оплату могут только репетиторы", 403)
+    link = linked(c, user["id"], b.get("studentId"))
+    if not link:
+        raise ApiError("Ученик не привязан к вам", 404)
     raw = b.get("paid")
     if raw is None:
         paid = None
@@ -106,7 +109,7 @@ def set_paid(ctx):
         if paid < 0:
             raise ApiError("Число оплаченных занятий не может быть отрицательным")
     # сброс высланных порогов — при пополнении уведомления придут снова
-    c.execute("UPDATE enrollments SET paid=?, paid_alerts=NULL WHERE id=?", (paid, en["id"]))
+    c.execute("UPDATE teacher_links SET paid=?, paid_alerts=NULL WHERE id=?", (paid, link["id"]))
     return {"ok": True, "paid": paid}
 
 

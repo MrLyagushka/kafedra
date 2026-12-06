@@ -252,38 +252,42 @@ def lessons_done(c, cid, sid):
     return n
 
 
-def remaining_paid(c, en):
-    """Остаток оплаченных (paid − пройденные); None, если paid не задано."""
-    if en["paid"] is None:
+def remaining_paid(c, link):
+    """Остаток оплаченных по связи репетитор↔ученик.
+
+    paid − пройденные занятия ученика во ВСЕХ курсах этого репетитора;
+    None, если paid не задано.
+    """
+    if link["paid"] is None:
         return None
-    return en["paid"] - lessons_done(c, en["course_id"], en["student_id"])
+    done = sum(lessons_done(c, r["id"], link["student_id"])
+               for r in c.execute("SELECT id FROM courses WHERE tutor_id=?",
+                                  (link["tutor_id"],)))
+    return link["paid"] - done
 
 
 def run_paid_alerts(c):
-    """Уведомления при остатке ровно 3 и ровно 1 — однократно на порог.
+    """Уведомления при остатке ровно 3 и ровно 1 — однократно на порог и связь.
 
     Вызывается вместе с run_reminders на каждом /api/state. Высланные пороги
-    хранятся в enrollments.paid_alerts; при установке/изменении paid сбрасываются.
+    хранятся в teacher_links.paid_alerts; при установке/изменении paid сбрасываются.
+    Получатели — обе стороны связи: репетитор и ученик.
     """
-    for en in c.execute("SELECT * FROM enrollments WHERE paid IS NOT NULL").fetchall():
-        rem = remaining_paid(c, en)
+    for link in c.execute("SELECT * FROM teacher_links WHERE paid IS NOT NULL").fetchall():
+        rem = remaining_paid(c, link)
         if rem not in (3, 1):
             continue
-        sent = {s for s in (en["paid_alerts"] or "").split(",") if s}
+        sent = {s for s in (link["paid_alerts"] or "").split(",") if s}
         if str(rem) in sent:
             continue
-        course = c.execute("SELECT * FROM courses WHERE id=?", (en["course_id"],)).fetchone()
-        if not course:
-            continue
-        student = c.execute("SELECT * FROM users WHERE id=?", (en["student_id"],)).fetchone()
+        student = c.execute("SELECT * FROM users WHERE id=?", (link["student_id"],)).fetchone()
         word = "оплаченное занятие" if rem == 1 else "оплаченных занятия"
-        link = {"courseId": course["id"], "tab": "schedule"}
-        notify(c, course["tutor_id"],
-               f"У ученика {student['name'] if student else ''} осталось {rem} {word} по курсу «{course['title']}».",
-               "paid", link)
-        notify(c, en["student_id"],
-               f"Осталось {rem} {word} по курсу «{course['title']}».",
-               "paid", link)
+        notify(c, link["tutor_id"],
+               f"У ученика {student['name'] if student else ''} осталось {rem} {word}.",
+               "paid", {"tab": "students"})
+        notify(c, link["student_id"],
+               f"Осталось {rem} {word}.",
+               "paid")
         sent.add(str(rem))
-        c.execute("UPDATE enrollments SET paid_alerts=? WHERE id=?",
-                  (",".join(sorted(sent)), en["id"]))
+        c.execute("UPDATE teacher_links SET paid_alerts=? WHERE id=?",
+                  (",".join(sorted(sent)), link["id"]))

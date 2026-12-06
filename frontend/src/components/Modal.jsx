@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { Ic } from "../icons.jsx";
 import {
   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
-  courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates,
+  courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates, linkFor,
 } from "../store.js";
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
@@ -477,14 +477,14 @@ function AddStudentModal({ courseId }) {
   );
 }
 
-/* ---------- оплаченные занятия ученика (репетитор) ---------- */
-function PaidModal({ courseId, studentId }) {
-  const en = db.enrollments.find((e) => e.courseId === courseId && e.studentId === studentId);
+/* ---------- оплаченные занятия ученика (репетитор, агрегат по всем курсам) ---------- */
+function PaidModal({ studentId }) {
   const s = userById(studentId);
-  if (!en || !s) return null;
+  const link = linkFor(me().id, studentId);
+  if (!s || !link) return null;
   async function save(paid) {
     try {
-      await api("/api/students/paid", { courseId, studentId, paid });
+      await api("/api/students/paid", { studentId, paid });
       closeModal(); await refresh();
       toast(paid === null ? "Оплаченные занятия сброшены" : `Оплачено занятий: ${paid}`);
     } catch (err) { toast(err.message, true); }
@@ -492,23 +492,24 @@ function PaidModal({ courseId, studentId }) {
   async function onSubmit(e) {
     e.preventDefault();
     const raw = String(new FormData(e.currentTarget).get("paid") || "").trim();
-    if (raw === "") { await save(null); return; }
-    const paid = Number(raw);
-    if (!Number.isInteger(paid) || paid < 0) { toast("Укажите целое число от 0", true); return; }
-    await save(paid);
+    const delta = Number(raw);
+    if (raw === "" || !Number.isInteger(delta)) { toast("Укажите целое число, например 5 или -2", true); return; }
+    const newPaid = (link.paid ?? 0) + delta;
+    if (newPaid < 0) { toast("Оплаченных занятий не может быть отрицательным", true); return; }
+    await save(newPaid);
   }
   return (
     <>
-      <ModalHead title="Оплаченные занятия" sub={`${s.name} · курс «${courseById(courseId)?.title || ""}»`} />
+      <ModalHead title="Оплаченные занятия" sub={`${s.name} · счётчик по всем вашим курсам`} />
       <form data-form="paid" onSubmit={onSubmit}>
-        <div className="field"><label htmlFor="paid-count">Количество оплаченных занятий</label>
-          <input id="paid-count" name="paid" type="number" min={0} step={1} defaultValue={en.paid ?? ""} placeholder="Например, 10" />
-          <div className="hint">Пустое поле — сбросить. Отменённые и перенесённые занятия не списываются; остаток уменьшается по мере прохождения занятий.</div>
+        <div className="hint paid-remaining" style={{ marginBottom: 12 }}>{link.paid == null ? "Оплачено: не задано" : `Оплачено: ${link.paid} · осталось ${link.remaining}`}{link.paid != null && link.remaining <= 0 ? " — оплаченные занятия закончились" : ""}</div>
+        <div className="field"><label htmlFor="paid-count">Добавить оплаченные занятия</label>
+          <input id="paid-count" name="paid" type="number" step={1} placeholder="Например, 5 или -2" />
+          <div className="hint">Положительное число добавляет занятия, отрицательное — списывает. Отменённые и перенесённые занятия не списываются; остаток уменьшается по мере прохождения занятий.</div>
         </div>
-        {en.remaining != null ? <div className="hint paid-remaining" style={{ marginBottom: 12 }}>Сейчас осталось: {en.remaining}{en.remaining <= 0 ? " — оплаченные занятия закончились" : ""}</div> : null}
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button>
-          {en.paid != null ? <button type="button" className="btn btn-danger" data-action="reset-paid" onClick={() => save(null)}>Сбросить</button> : null}
+          {link.paid != null ? <button type="button" className="btn btn-danger" data-action="reset-paid" onClick={() => save(null)}>Сбросить</button> : null}
           <button className="btn btn-gold" type="submit" data-action="save-paid"><Ic name="check" /> Сохранить</button>
         </div>
       </form>
@@ -572,7 +573,7 @@ function renderModal() {
     case "hw-new": return <HwNewModal courseId={modal.courseId} />;
     case "hw-detail": return <HwDetailModal hwId={modal.hwId} />;
     case "hw-submit": return <HwSubmitModal hwId={modal.hwId} />;
-    case "paid": return <PaidModal courseId={modal.courseId} studentId={modal.studentId} />;
+    case "paid": return <PaidModal studentId={modal.studentId} />;
     case "add-student": return <AddStudentModal courseId={modal.courseId} />;
     case "profile": return <ProfileModal />;
     default: return null;

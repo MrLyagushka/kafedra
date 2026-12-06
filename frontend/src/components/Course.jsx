@@ -3,10 +3,10 @@ import { Ic } from "../icons.jsx";
 import {
   db, state, useStore, openModal, courseById, userById, enrolled, courseLessons, courseHW,
   hwSubs, subFor, hwTargets, nextLesson, versionsOf, hwStatus, canEditHW, histOpen,
-  linkedStudents, addCandidates,
+  linkedStudents, addCandidates, linkFor,
 } from "../store.js";
 import { plural, fmtDate, fmtDateShort, fmtDT, dstr, subjectColor, initials, norm } from "../utils.js";
-import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory, editPaid } from "../actions.js";
+import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory } from "../actions.js";
 import { Empty, FileDown } from "./common.jsx";
 
 /* ---- история попыток (общая для репетитора и ученика) ---- */
@@ -62,10 +62,8 @@ function StudentsTab({ c }) {
           <div className="row" key={s.id}>
             <span className="avatar">{initials(s.name)}</span>
             <div className="grow"><div className="t">{s.name}</div><div className="d">{s.email} · с нами с {fmtDateShort(dstr(new Date(en.joinedAt)))}{nl ? ` · ближайшее занятие: ${fmtDateShort(nl.date)}, ${nl.time}` : ""}</div>
-              <div className="d paid-line" data-paid-for={s.id}>{en.paid == null ? "Оплачено: не задано" : `Оплачено: ${en.paid} · осталось ${en.remaining}`}{en.paid != null && en.remaining <= 0 ? <span style={{ color: "var(--red)" }}> · оплаченные занятия закончились</span> : null}</div>
             </div>
             <div className="actions">
-              <button className="btn btn-ghost btn-sm" data-action="edit-paid" data-id={s.id} onClick={() => editPaid(s.id)}><Ic name="check" /> Оплаченные</button>
               <button className="btn btn-ghost btn-sm" data-action="new-lesson" data-student={s.id} onClick={() => newLesson(s.id)}><Ic name="cal" /> Назначить занятие</button>
               <button className="btn btn-danger btn-sm" data-action="remove-student" data-id={s.id} onClick={() => removeStudent(s.id)}>Отключить</button>
             </div>
@@ -184,12 +182,12 @@ function HwTab({ c, u, isTutor }) {
   );
 }
 
-/* остаток оплаченных занятий — ученику в шапке курса */
+/* остаток оплаченных занятий — ученику в шапке курса (агрегат по связи с репетитором) */
 function StudentPaidLine({ c, u }) {
-  const en = db.enrollments.find((e) => e.courseId === c.id && e.studentId === u.id);
-  if (!en || en.paid == null) return null;
+  const link = linkFor(c.tutorId, u.id);
+  if (!link || link.paid == null) return null;
   return (
-    <p className="sub paid-info" data-paid-for={u.id}>Оплачено: {en.paid} · осталось {en.remaining}{en.remaining <= 0 ? <span style={{ color: "var(--red)" }}> · оплаченные занятия закончились</span> : null}</p>
+    <p className="sub paid-info" data-paid-for={u.id}>Оплачено: {link.paid} · осталось {link.remaining}{link.remaining <= 0 ? <span style={{ color: "var(--red)" }}> · оплаченные занятия закончились</span> : null}</p>
   );
 }
 
