@@ -1,9 +1,10 @@
-import asyncio, pathlib, tempfile, time
+import asyncio, os, pathlib, tempfile, time
 from playwright.async_api import async_playwright
 
 TITLE = f"Тест: формулы {int(time.time())}"
 
 URL = "http://127.0.0.1:8000/"
+DB = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="kafedra-"))
 MAT = TMP / "material.txt"; MAT.write_text("МАТЕРИАЛ РЕПЕТИТОРА: формулы сокращённого умножения", encoding="utf-8")
 WORK = TMP / "work.txt"; WORK.write_text("РАБОТА УЧЕНИКА: решение приложено", encoding="utf-8")
@@ -29,9 +30,9 @@ async def main():
         await pt.click('[data-action="new-hw"]')
         await pt.select_option('#h-kind', 'test')
         await pt.fill('#h-title', TITLE)
-        await pt.fill('#qwrap .qrow:nth-child(1) input', 'Раскройте (a+b)²')
+        await pt.fill('#qwrap .qcard:nth-child(1) .q-text', 'Раскройте (a+b)²')
         await pt.click('[data-action="add-question"]')
-        await pt.fill('#qwrap .qrow:nth-child(2) input', 'Разложите x²−9 на множители')
+        await pt.fill('#qwrap .qcard:nth-child(2) .q-text', 'Разложите x²−9 на множители')
         await pt.set_input_files('#h-files', str(MAT))
         await pt.screenshot(path="shots/30-new-test-modal.png")
         await pt.click('form[data-form="hw"] button[type="submit"]')
@@ -85,7 +86,7 @@ async def main():
         print("STUDENT SEES GRADE:", await ps.locator(".status", has_text="Оценено: 5").count() >= 1)
 
         import sqlite3
-        c = sqlite3.connect("/home/debian/Документы/Simple/kafedra.db")
+        c = sqlite3.connect(DB)
         print("FILES IN DB:", c.execute("SELECT owner_type, name, size FROM files").fetchall())
         print("QUESTIONS IN DB:", c.execute("SELECT COUNT(*) FROM questions").fetchone()[0])
         c.close()

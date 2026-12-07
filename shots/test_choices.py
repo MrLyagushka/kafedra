@@ -1,7 +1,8 @@
-import asyncio, pathlib, tempfile, time
+import asyncio, os, pathlib, tempfile, time
 from playwright.async_api import async_playwright
 
 URL = "http://127.0.0.1:8000/"
+DB = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
 TITLE = f"Тест: варианты {int(time.time())}"
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="kafedra-q-"))
 QF = TMP / "question1.txt"; QF.write_text("УСЛОВИЕ ВОПРОСА 1 (файл)", encoding="utf-8")
@@ -96,7 +97,7 @@ async def main():
         print("STUDENT SEES GRADE 4:", await ps.locator(".status", has_text="Оценено: 4").count() >= 1)
 
         import sqlite3
-        c = sqlite3.connect("/home/debian/Документы/Simple/kafedra.db")
+        c = sqlite3.connect(DB)
         print("Q TYPES:", c.execute("SELECT qtype, correct, options FROM questions WHERE hw_id IN (SELECT id FROM homeworks WHERE title=?)", (TITLE,)).fetchall())
         print("Q FILES:", c.execute("SELECT name, size FROM files WHERE owner_type='question'").fetchall())
         c.close()

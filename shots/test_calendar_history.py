@@ -1,11 +1,11 @@
-import asyncio, time, sqlite3
+import asyncio, os, time, sqlite3
 from playwright.async_api import async_playwright
 
 URL = "http://127.0.0.1:8000/"
 TS = int(time.time())
 T_HW = f"История {TS}"
 TOP_A, TOP_B = f"Серия A {TS}", f"Серия B {TS}"
-DB = "/home/debian/Документы/Simple/kafedra.db"
+DB = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
 
 async def main():
     async with async_playwright() as p:

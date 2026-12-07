@@ -1,4 +1,4 @@
-import asyncio, time
+import asyncio, os, time
 from playwright.async_api import async_playwright
 
 URL = "http://127.0.0.1:8000/"
@@ -6,6 +6,7 @@ TS = int(time.time())
 T_ALWAYS = f"ДЗ всегда {TS}"
 T_NEVER = f"ДЗ запрет {TS}"
 T_UNTIL = f"ДЗ до оценки {TS}"
+DB = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
 
 async def main():
     async with async_playwright() as p:
@@ -98,7 +99,7 @@ async def main():
         await pt.click('[data-action="close-modal"]')
 
         import sqlite3
-        c = sqlite3.connect("/home/debian/Документы/Simple/kafedra.db")
+        c = sqlite3.connect(DB)
         print("EDITS:", c.execute("SELECT h.title, s.edits, s.grade FROM submissions s JOIN homeworks h ON h.id=s.hw_id WHERE h.title LIKE ?", (f"ДЗ % {TS}",)).fetchall())
         c.close()
         await b.close()

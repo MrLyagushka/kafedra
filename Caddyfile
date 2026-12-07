@@ -1,9 +1,8 @@
-# Кафедра — reverse-proxy перед Python-сервером.
-# Скопируйте в /etc/caddy/Caddyfile (или импортируйте этот файл).
-# Домен и порт задаются переменными окружения Caddy:
-#   KAFEDRA_DOMAIN=example.com KAFEDRA_PORT=8000 caddy run --config Caddyfile
-# Без переменных — localhost (Caddy сам выдаст локальный https-сертификат).
-{$KAFEDRA_DOMAIN:localhost} {
+# Кафедра — СПРАВОЧНЫЙ блок для хостового Caddy.
+# Конфиг хостового Caddy правит только владелец устройства:
+# ни скрипты, ни контейнеры этот файл не применяют и не копируют.
+# Скопируйте блок в конфиг Caddy сами, заменив домен на свой.
+example.com {
 	encode gzip
-	reverse_proxy 127.0.0.1:{$KAFEDRA_PORT:8000}
+	reverse_proxy 127.0.0.1:8000
 }

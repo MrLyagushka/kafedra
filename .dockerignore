@@ -1,0 +1,14 @@
+.git
+.qwen
+frontend
+node_modules
+data
+backups
+logs
+.run
+shots
+tests
+__pycache__
+*.db
+*.db-wal
+*.db-shm

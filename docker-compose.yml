@@ -1,0 +1,16 @@
+services:
+  kafedra:
+    build: .
+    restart: unless-stopped
+    environment:
+      KAFEDRA_HOST: 0.0.0.0
+      KAFEDRA_PORT: "8000"
+      KAFEDRA_DB: /data/kafedra.db
+      KAFEDRA_UPLOADS: /data/uploads
+    volumes:
+      - ./data:/data
+      # зона контейнера = зона хоста: занятия хранятся wall-clock строками,
+      # lessons_done/run_reminders сравнивают с datetime.now() контейнера
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "127.0.0.1:8000:8000"

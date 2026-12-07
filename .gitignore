@@ -2,7 +2,9 @@
 kafedra.db
 kafedra.db-shm
 kafedra.db-wal
+uploads/
 backups/
+data/
 logs/
 .run/
 __pycache__/
@@ -10,6 +12,10 @@ __pycache__/
 
 # скриншоты тестов (сами тест-скрипты shots/*.py в репозитории)
 shots/*.png
+
+# фронтенд React+Vite: зависимости не коммитим, собранная статика deploy/ — коммитится
+frontend/node_modules/
+frontend/.vite/
 
 # посторонние материалы, не относящиеся к платформе
 Лабы_ЭВМ/

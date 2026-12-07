@@ -109,8 +109,7 @@ async def main():
 
         # проверка SQLite-файла
         import sqlite3, os
-        dbp = os.path.join(os.path.dirname(URL.replace("http://127.0.0.1:8000/", "")) or ".", "kafedra.db")
-        dbp = "/home/debian/Документы/Simple/kafedra.db"
+        dbp = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
         c = sqlite3.connect(dbp)
         for t in ("users","courses","enrollments","lessons","homeworks","submissions","notifications"):
             print("TABLE", t, c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])
