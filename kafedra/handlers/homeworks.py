@@ -64,3 +64,17 @@ def create_homework(ctx):
                + (f" Файлов: {nfiles}." if nfiles else ""),
                "hw", {"courseId": course["id"], "tab": "hw", "hwId": hid})
     return {"ok": True, "id": hid}
+
+
+def update_homework_desc(ctx):
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    hw = c.execute("SELECT * FROM homeworks WHERE id=?", (b.get("hwId"),)).fetchone()
+    if not hw:
+        raise ApiError("ДЗ не найдено", 404)
+    course_or_404(c, hw["course_id"], user, tutor_only=True)
+    desc = str(b.get("desc") or "").strip()
+    if len(desc) > 2000:
+        raise ApiError("Описание длиннее 2000 символов")
+    c.execute("UPDATE homeworks SET descr=? WHERE id=?", (desc, hw["id"]))
+    return {"ok": True}

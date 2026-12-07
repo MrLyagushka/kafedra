@@ -28,6 +28,7 @@ ROUTES = {
     ("POST", "/api/lessons/edit"): lessons.edit_lesson,
     ("POST", "/api/lessons/status"): lessons.set_status,
     ("POST", "/api/homeworks"): homeworks.create_homework,
+    ("POST", "/api/homework-desc"): homeworks.update_homework_desc,
     ("POST", "/api/submissions"): submissions.submit,
     ("POST", "/api/grade"): submissions.grade,
     ("POST", "/api/notifications/read"): notifications.mark_read,

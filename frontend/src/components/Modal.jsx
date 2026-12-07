@@ -285,7 +285,7 @@ const HW_PROMPT = `Опиши задание здесь и/или вставьт
 Правила (соблюдай точно, иначе сайт не примет JSON):
 - title: обязательная строка, до 100 символов.
 - kind: "text" (одно текстовое задание) или "test" (тест с вопросами).
-- desc: строка до 2000 символов; обязательна при kind="text", при kind="test" не нужна.
+- desc: строка до 2000 символов; обязательна при kind="text"; при kind="test" — необязательное описание теста.
 - questions: нужен только при kind="test", от 1 до 30 вопросов.
 - text вопроса: обязательная строка, до 500 символов.
 - qtype="input": ученик вводит ответ; correct — необязательная строка до 500 символов для автопроверки.
@@ -437,7 +437,7 @@ function HwNewModal({ courseId }) {
           <div className="field"><label htmlFor="h-due">Дедлайн</label><input id="h-due" name="due" type="datetime-local" required defaultValue={`${dstr(d)}T20:00`} /></div>
         </div>
         <div className="field"><label htmlFor="h-edit">Изменение ответа учеником</label><select id="h-edit" name="allowEdit" defaultValue="until_grade"><option value="until_grade">Можно изменять до оценки</option><option value="never">Запретить изменение</option><option value="always">Можно изменять всегда (после оценки тоже)</option></select></div>
-        <div className="field" id="desc-field" hidden={kind === "test"}><label htmlFor="h-desc">Задание</label><textarea id="h-desc" name="desc" maxLength={2000} required={kind === "text"} placeholder="Что нужно сделать, какие материалы использовать"></textarea></div>
+        <div className="field" id="desc-field"><label htmlFor="h-desc">{kind === "test" ? "Описание (необязательно)" : "Задание"}</label><textarea id="h-desc" name="desc" maxLength={2000} required={kind === "text"} placeholder={kind === "test" ? "Пояснение к тесту: что сделать, какие материалы использовать" : "Что нужно сделать, какие материалы использовать"}></textarea></div>
         <div className="field" id="qblock" hidden={kind !== "test"}>
           <label>Вопросы — ученик введёт ответ в поле под каждым</label>
           <div id="qwrap" ref={qwrapRef}>
@@ -524,6 +524,14 @@ function HwDetailModal({ hwId }) {
   if (!h) return null;
   const c = courseById(h.courseId);
   const targets = hwTargets(h);
+  async function saveDesc(e) {
+    e.preventDefault();
+    const desc = String(new FormData(e.currentTarget).get("desc") || "").trim();
+    try {
+      await api("/api/homework-desc", { hwId: h.id, desc });
+      await refresh(); toast("Описание сохранено");
+    } catch (err) { toast(err.message, true); }
+  }
   const body = targets.map((s) => {
     const sub = subFor(h.id, s.id);
     if (!sub) {
@@ -566,7 +574,13 @@ function HwDetailModal({ hwId }) {
   return (
     <>
       <ModalHead title={h.title} sub={sub} />
-      {h.desc ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta" style={{ marginBottom: 6 }}>Задание</div><div style={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{h.desc}</div></div> : null}
+      <form className="subcard" style={{ background: "rgba(0,0,0,.3)" }} onSubmit={saveDesc}>
+        <div className="field" style={{ margin: 0 }}>
+          <label htmlFor="hd-desc">Описание</label>
+          <textarea id="hd-desc" name="desc" maxLength={2000} defaultValue={h.desc || ""} placeholder="Пояснение к заданию: что сделать, какие материалы использовать" />
+          <div><button className="btn btn-ghost btn-sm" type="submit" data-action="hw-save-desc"><Ic name="check" /> Сохранить описание</button></div>
+        </div>
+      </form>
       {h.files?.length ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta">Материалы</div><div className="filelist">{h.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
       {targets.length ? body : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
       <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button></div>
