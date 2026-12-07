@@ -267,14 +267,125 @@ function LessonFilesModal({ lessonId }) {
 }
 
 /* ---------- HW new (text / test builder) ---------- */
+const HW_PROMPT = `Опиши задание здесь и/или вставьте файлы (задания, учебник).
+
+Ты — помощник репетитора. По описанию и файлам выше составь домашнее задание и верни ТОЛЬКО JSON-объект без пояснений и без markdown-обёртки.
+
+Формат JSON:
+{
+  "title": "Название задания",
+  "kind": "text",
+  "desc": "Текст задания: что сделать, какие материалы использовать",
+  "questions": [
+    { "text": "Вопрос", "qtype": "input", "correct": "Правильный ответ" },
+    { "text": "Вопрос", "qtype": "choice", "options": ["Вариант 1", "Вариант 2"], "correct": "Вариант 1" }
+  ]
+}
+
+Правила (соблюдай точно, иначе сайт не примет JSON):
+- title: обязательная строка, до 100 символов.
+- kind: "text" (одно текстовое задание) или "test" (тест с вопросами).
+- desc: строка до 2000 символов; обязательна при kind="text", при kind="test" не нужна.
+- questions: нужен только при kind="test", от 1 до 30 вопросов.
+- text вопроса: обязательная строка, до 500 символов.
+- qtype="input": ученик вводит ответ; correct — необязательная строка до 500 символов для автопроверки.
+- qtype="choice": options — массив из 2–8 строк до 300 символов; correct обязан ТОЧНО совпадать с одним из options (либо укажи correctIndex — номер правильного варианта, начиная с 0).
+- Не добавляй других полей. Дедлайн, ученики и файлы задаются на сайте вручную.
+- Пиши на русском языке, если в задании не указано иное.`;
+
+function parseHwJson(raw) {
+  let text = String(raw || "").trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1].trim();
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a < 0 || b <= a) return { errors: ["Не найден JSON-объект: вставьте ответ ИИ целиком, от { до }"] };
+  let obj;
+  try { obj = JSON.parse(text.slice(a, b + 1)); } catch (e) { return { errors: ["JSON не читается: " + e.message] }; }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { errors: ["Ожидался JSON-объект вида { … }"] };
+  const errors = [];
+  const str = (v) => typeof v === "string" ? v.trim() : "";
+  const title = str(obj.title);
+  if (!title) errors.push("Название: обязательное поле (строка title)");
+  else if (title.length > 100) errors.push(`Название: ${title.length} символов, максимум 100`);
+  const kind = obj.kind === undefined ? "text" : obj.kind;
+  if (kind !== "text" && kind !== "test") errors.push('Формат: kind должен быть "text" или "test"');
+  const desc = str(obj.desc);
+  if (desc.length > 2000) errors.push(`Задание: ${desc.length} символов, максимум 2000`);
+  if (kind === "text" && !desc) errors.push("Задание: при формате text поле desc обязательно");
+  const questions = [];
+  if (kind === "test") {
+    if (!Array.isArray(obj.questions) || !obj.questions.length) errors.push("Вопросы: при формате test нужен массив questions (1–30)");
+    else if (obj.questions.length > 30) errors.push(`Вопросы: ${obj.questions.length}, максимум 30`);
+    else obj.questions.forEach((q, i) => {
+      const at = `Вопрос ${i + 1}: `;
+      if (!q || typeof q !== "object" || Array.isArray(q)) { errors.push(at + "ожидался объект"); return; }
+      const qt = str(q.text);
+      if (!qt) errors.push(at + "нужен текст вопроса (поле text)");
+      else if (qt.length > 500) errors.push(at + `текст ${qt.length} символов, максимум 500`);
+      const qtype = q.qtype === undefined ? "input" : q.qtype;
+      if (qtype !== "input" && qtype !== "choice") { errors.push(at + 'qtype должен быть "input" или "choice"'); return; }
+      if (qtype === "input") {
+        const correct = str(q.correct);
+        if (correct.length > 500) errors.push(at + `правильный ответ ${correct.length} символов, максимум 500`);
+        questions.push({ text: qt, qtype, options: [], correct });
+        return;
+      }
+      const opts = Array.isArray(q.options) ? q.options.map(str).filter(Boolean) : [];
+      if (opts.length < 2 || opts.length > 8) errors.push(at + `нужно 2–8 вариантов ответа, получено ${opts.length}`);
+      if (opts.some((o) => o.length > 300)) errors.push(at + "вариант длиннее 300 символов");
+      let correct = str(q.correct);
+      if (!correct && Number.isInteger(q.correctIndex)) correct = opts[q.correctIndex] || "";
+      if (!opts.includes(correct)) errors.push(at + "правильный ответ (correct) должен точно совпадать с одним из вариантов");
+      questions.push({ text: qt, qtype, options: opts, correct });
+    });
+  }
+  return errors.length ? { errors } : { data: { title, kind, desc, questions } };
+}
+
 let qKeySeq = 0;
 function HwNewModal({ courseId }) {
   const studs = enrolled(courseId);
   const d = addDays(3);
   const [kind, setKind] = useState("text");
   const [qs, setQs] = useState([{ key: ++qKeySeq, qtype: "input", optCount: 2, correctIdx: 0 }]);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteErrors, setPasteErrors] = useState([]);
   const qwrapRef = useRef(null);
   const hFilesRef = useRef(null);
+  const formRef = useRef(null);
+
+  async function copyPrompt() {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(HW_PROMPT);
+      else {
+        const ta = document.createElement("textarea");
+        ta.value = HW_PROMPT; ta.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy"); ta.remove();
+        if (!ok) throw new Error("copy failed");
+      }
+      toast("Промт скопирован — отдайте его ИИ и вставьте ответ кнопкой «Вставить задание»");
+    } catch (e) {
+      setPasteOpen(true); setPasteText(HW_PROMPT); setPasteErrors([]);
+      toast("Буфер обмена недоступен — промт показан в поле ниже, скопируйте вручную", true);
+    }
+  }
+
+  function applyPaste() {
+    const res = parseHwJson(pasteText);
+    if (res.errors) { setPasteErrors(res.errors); return; }
+    const hw = res.data;
+    const f = formRef.current;
+    f.querySelector("#h-title").value = hw.title;
+    f.querySelector("#h-desc").value = hw.desc;
+    setKind(hw.kind);
+    setQs(hw.questions.length
+      ? hw.questions.map((q) => ({ key: ++qKeySeq, qtype: q.qtype, optCount: Math.max(2, q.options.length), correctIdx: Math.max(0, q.options.indexOf(q.correct)), text: q.text, correct: q.correct, options: q.options }))
+      : [{ key: ++qKeySeq, qtype: "input", optCount: 2, correctIdx: 0 }]);
+    setPasteErrors([]); setPasteOpen(false); setPasteText("");
+    toast("Задание заполнено из JSON — проверьте и нажмите «Выдать»");
+  }
 
   const addQuestion = () => {
     if (qs.length >= 30) { toast("Не больше 30 вопросов", true); return; }
@@ -318,7 +429,7 @@ function HwNewModal({ courseId }) {
   return (
     <>
       <ModalHead title="Выдать домашнее задание" sub="Ученики получат уведомление в браузере и в кабинете." />
-      <form data-form="hw" onSubmit={onSubmit}>
+      <form data-form="hw" onSubmit={onSubmit} ref={formRef}>
         <input type="hidden" name="courseId" value={courseId} />
         <div className="field"><label htmlFor="h-title">Название</label><input id="h-title" name="title" required maxLength={100} placeholder="Вариант №7: задания 1–12" /></div>
         <div className="frow">
@@ -332,16 +443,16 @@ function HwNewModal({ courseId }) {
           <div id="qwrap" ref={qwrapRef}>
             {qs.map((q, n) => (
               <div className="qcard" data-key={q.key} key={q.key}>
-                <div className="qrow"><span className="qnum">{n + 1}</span><input className="q-text" maxLength={500} placeholder="Вопрос" />
+                <div className="qrow"><span className="qnum">{n + 1}</span><input className="q-text" maxLength={500} placeholder="Вопрос" defaultValue={q.text || ""} />
                   <select className="q-type" aria-label="Тип вопроса" value={q.qtype} onChange={(e) => setQ(q.key, { qtype: e.target.value })}><option value="input">Ввод ответа</option><option value="choice">Выбор варианта</option></select>
                   <button type="button" className="xbtn" data-action="del-question" aria-label="Удалить вопрос" onClick={() => delQuestion(q.key)}><Ic name="x" /></button></div>
-                <div className="q-input-block" hidden={q.qtype === "choice"}><input className="q-correct" maxLength={500} placeholder="Правильный ответ (необязательно — для автопроверки)" /></div>
+                <div className="q-input-block" hidden={q.qtype === "choice"}><input className="q-correct" maxLength={500} placeholder="Правильный ответ (необязательно — для автопроверки)" defaultValue={q.correct || ""} /></div>
                 <div className="q-choice-block" hidden={q.qtype !== "choice"}>
                   <div className="q-opts">
                     {Array.from({ length: q.optCount }, (_, i) => (
                       <div className="qopt" key={i}>
                         <input type="radio" name={`qc-${q.key}`} value={i} aria-label="Правильный вариант" checked={q.correctIdx === i} onChange={() => setQ(q.key, { correctIdx: i })} />
-                        <input className="q-opt" maxLength={300} placeholder="Вариант ответа" />
+                        <input className="q-opt" maxLength={300} placeholder="Вариант ответа" defaultValue={q.options?.[i] || ""} />
                         <button type="button" className="xbtn" data-action="del-option" aria-label="Удалить вариант" onClick={() => {
                           if (q.optCount <= 2) { toast("Нужно минимум 2 варианта", true); return; }
                           setQ(q.key, { optCount: q.optCount - 1, correctIdx: Math.min(q.correctIdx, q.optCount - 2) });
@@ -365,7 +476,23 @@ function HwNewModal({ courseId }) {
           <div className="field"><label htmlFor="h-for">Кому</label><select id="h-for" name="studentId" defaultValue=""><option value="">Всему курсу</option>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
           <div className="field"><label>Материалы (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="h-files" type="file" multiple ref={hFilesRef} /></div></div>
         </div>
-        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="send" /> Выдать</button></div>
+        {pasteOpen ? (
+          <div className="field hw-paste">
+            <label htmlFor="h-json">JSON от ИИ — проверим поля и заполним форму</label>
+            <textarea id="h-json" className="hw-json" value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder='{ "title": "…", "kind": "text", "desc": "…" }' />
+            {pasteErrors.length ? <ul className="hw-errs">{pasteErrors.map((er, i) => <li key={i}>{er}</li>)}</ul> : null}
+            <div className="hw-paste-actions">
+              <button type="button" className="btn btn-gold btn-sm" data-action="hw-apply-json" onClick={applyPaste}><Ic name="check" /> Применить</button>
+              <button type="button" className="btn btn-ghost btn-sm" data-action="hw-paste-hide" onClick={() => { setPasteOpen(false); setPasteErrors([]); }}>Скрыть</button>
+            </div>
+          </div>
+        ) : null}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" data-action="hw-copy-prompt" onClick={copyPrompt} style={{ marginRight: "auto" }}><Ic name="copy" /> Скопировать промт</button>
+          <button type="button" className="btn btn-ghost" data-action="hw-paste-json" onClick={() => { setPasteOpen((v) => !v); setPasteErrors([]); }}><Ic name="file" /> Вставить задание</button>
+          <button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button>
+          <button className="btn btn-gold" type="submit"><Ic name="send" /> Выдать</button>
+        </div>
       </form>
     </>
   );
