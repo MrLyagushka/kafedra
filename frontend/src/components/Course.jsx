@@ -206,7 +206,7 @@ export default function Course({ u }) {
     <>
       <button className="backlink" data-action="dash" onClick={dash}><Ic name="back" /> Все курсы</button>
       <div className="pagehead">
-        <div>
+        <div className="cr-head">
           <span className="subject-tag" style={{ borderColor: col + "55", color: col }}>{c.subject}</span>
           <h1 className="serif" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>{c.title}{isTutor ? <button className="iconbtn h1-edit" data-action="edit-course" aria-label="Изменить курс" title="Изменить курс" onClick={() => openCourseEdit(c.id)}><Ic name="edit" /></button> : null}</h1>
           {c.desc ? <p className="sub">{c.desc}</p> : null}
@@ -214,7 +214,7 @@ export default function Course({ u }) {
           {!isTutor ? <StudentPaidLine c={c} u={u} /> : null}
         </div>
         {isTutor ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
+          <div className="cr-actions">
             <span className="hint">Код приглашения для учеников</span>
             <span className="codepill">{c.code}<button data-action="copy-code" data-code={c.code} aria-label="Скопировать код" onClick={() => copyCode(c.code)}><Ic name="copy" /></button></span>
             <button className="btn btn-danger btn-sm" data-action="delete-course" onClick={() => openCourseDelete(c.id)}><Ic name="trash" /> Удалить курс</button>

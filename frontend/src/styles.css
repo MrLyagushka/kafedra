@@ -139,6 +139,9 @@ svg{display:block}
 
 .main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:34px clamp(16px,4vw,44px) 80px}
 .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.cr-head{min-width:0}
+.pagehead h1{overflow-wrap:anywhere}
+.cr-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 h1.serif{font:400 clamp(30px,4vw,44px)/1.1 var(--serif);letter-spacing:-.01em}
 h2.serif{font:400 clamp(22px,2.6vw,30px)/1.15 var(--serif)}
 .sub{color:var(--mut);font-size:13.5px;margin-top:8px;max-width:60ch}
@@ -461,6 +464,7 @@ button.filechip:hover{border-color:var(--gold)}
   .topbar{gap:10px;padding:12px 14px}
   .main{padding-top:24px}
   .pagehead{align-items:flex-start}
+  .cr-actions{align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0ms !important;transition-duration:.01ms !important}
