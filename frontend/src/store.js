@@ -123,11 +123,14 @@ export const linkedStudents = (tid) => (db.links || []).filter((l) => l.tutorId 
 export const linkFor = (tid, sid) => (db.links || []).find((l) => l.tutorId === tid && l.studentId === sid);
 export const addCandidates = (cid, tid) => linkedStudents(tid).filter((s) => !db.enrollments.some((e) => e.courseId === cid && e.studentId === s.id));
 export const courseLessons = (cid) => db.lessons.filter((l) => l.courseId === cid).sort((a, b) => lessonDT(a) - lessonDT(b));
+/* занятие теперь для нескольких учеников; studentId — fallback для старых данных */
+export const lessonStudentIds = (l) => l.studentIds || (l.studentId ? [l.studentId] : []);
+export const lessonStudents = (l) => lessonStudentIds(l).map(userById).filter(Boolean);
 export const courseHW = (cid) => db.homeworks.filter((h) => h.courseId === cid).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 export const hwSubs = (hid) => db.submissions.filter((s) => s.hwId === hid);
 export const subFor = (hid, sid) => db.submissions.find((s) => s.hwId === hid && s.studentId === sid);
 export const hwTargets = (h) => h.studentId ? [userById(h.studentId)].filter(Boolean) : enrolled(h.courseId);
-export const nextLesson = (cid, sid) => courseLessons(cid).find((l) => (!sid || l.studentId === sid) && lessonDT(l) > new Date());
+export const nextLesson = (cid, sid) => courseLessons(cid).find((l) => (!sid || lessonStudentIds(l).includes(sid)) && lessonDT(l) > new Date());
 export const lessonChain = (l) => l.seriesId ? db.lessons.filter((x) => x.seriesId === l.seriesId).sort((a, b) => a.seriesIdx - b.seriesIdx) : [];
 
 export function versionsOf(sub) {

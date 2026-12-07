@@ -3,10 +3,10 @@ import { Ic } from "../icons.jsx";
 import {
   db, state, useStore, openModal, courseById, userById, enrolled, courseLessons, courseHW,
   hwSubs, subFor, hwTargets, nextLesson, versionsOf, hwStatus, canEditHW, histOpen,
-  linkedStudents, addCandidates, linkFor,
+  linkedStudents, addCandidates, linkFor, lessonStudentIds, lessonStudents,
 } from "../store.js";
 import { plural, fmtDate, fmtDateShort, fmtDT, dstr, subjectColor, initials, norm } from "../utils.js";
-import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory } from "../actions.js";
+import { dash, setTab, newLesson, removeStudent, editLesson, delLesson, newHw, openHw, submitHw, copyCode, toggleHistory, openCourseEdit, openCourseDelete, openLessonFiles } from "../actions.js";
 import { Empty, FileDown } from "./common.jsx";
 
 /* ---- история попыток (общая для репетитора и ученика) ---- */
@@ -76,11 +76,12 @@ function StudentsTab({ c }) {
 
 /* ---- вкладка «Расписание» ---- */
 function LessonRow({ c, l, isTutor, past }) {
-  const s = userById(l.studentId);
+  const names = lessonStudents(l).map((s) => s.name).join(", ") || "Ученик";
   return (
     <div className={"row" + (l.status ? " " + l.status : "")} style={past ? { opacity: 0.55 } : undefined}>
       <span className="timechip">{l.time}</span>
-      <div className="grow"><div className="t">{l.topic}</div><div className="d">{s?.name || "Ученик"} · {l.duration} мин</div></div>
+      <div className="grow"><div className="t">{l.topic}</div><div className="d">{names} · {l.duration} мин</div></div>
+      {l.files?.length ? <button className="btn btn-ghost btn-sm" data-action="lesson-files" data-id={l.id} aria-label="Конспект занятия" title="Конспект занятия" onClick={() => openLessonFiles(l.id)}><Ic name="file" /> {l.files.length}</button> : null}
       {l.status ? <span className={"status " + (l.status === "cancelled" ? "st-late" : "st-resched")}>{l.status === "cancelled" ? "Отменено" : "Перенесено"}</span> : null}
       {isTutor ? (
         <div className="actions">
@@ -106,8 +107,8 @@ function DayGroups({ lessons, c, isTutor, past }) {
 function ScheduleTab({ c, u, isTutor }) {
   const studs = enrolled(c.id);
   let lessons = courseLessons(c.id);
-  if (!isTutor) lessons = lessons.filter((l) => l.studentId === u.id);
-  else if (state.schedFilter !== "all") lessons = lessons.filter((l) => l.studentId === state.schedFilter);
+  if (!isTutor) lessons = lessons.filter((l) => lessonStudentIds(l).includes(u.id));
+  else if (state.schedFilter !== "all") lessons = lessons.filter((l) => lessonStudentIds(l).includes(state.schedFilter));
   const upcoming = lessons.filter((l) => new Date(`${l.date}T${l.time}:00`) >= new Date());
   const past = lessons.filter((l) => new Date(`${l.date}T${l.time}:00`) < new Date()).reverse().slice(0, 8);
   return (
@@ -207,7 +208,7 @@ export default function Course({ u }) {
       <div className="pagehead">
         <div>
           <span className="subject-tag" style={{ borderColor: col + "55", color: col }}>{c.subject}</span>
-          <h1 className="serif" style={{ marginTop: 10 }}>{c.title}</h1>
+          <h1 className="serif" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>{c.title}{isTutor ? <button className="iconbtn h1-edit" data-action="edit-course" aria-label="Изменить курс" title="Изменить курс" onClick={() => openCourseEdit(c.id)}><Ic name="edit" /></button> : null}</h1>
           {c.desc ? <p className="sub">{c.desc}</p> : null}
           {!isTutor ? <p className="sub">Репетитор: {userById(c.tutorId)?.name || "—"}</p> : null}
           {!isTutor ? <StudentPaidLine c={c} u={u} /> : null}
@@ -216,6 +217,7 @@ export default function Course({ u }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
             <span className="hint">Код приглашения для учеников</span>
             <span className="codepill">{c.code}<button data-action="copy-code" data-code={c.code} aria-label="Скопировать код" onClick={() => copyCode(c.code)}><Ic name="copy" /></button></span>
+            <button className="btn btn-danger btn-sm" data-action="delete-course" onClick={() => openCourseDelete(c.id)}><Ic name="trash" /> Удалить курс</button>
           </div>
         ) : null}
       </div>

@@ -103,6 +103,9 @@ svg{display:block}
   border-radius:10px;display:flex;align-items:center;justify-content:center;transition:border-color .15s}
 .iconbtn:hover{border-color:var(--line2)}
 .iconbtn svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none}
+.h1-edit{width:30px;height:30px;flex:none;border-radius:8px}
+.h1-edit svg{width:14px;height:14px}
+.h1-edit:hover{border-color:var(--gold);color:var(--gold)}
 .badge-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:999px;background:var(--gold);
   color:var(--ink);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 .userchip{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}

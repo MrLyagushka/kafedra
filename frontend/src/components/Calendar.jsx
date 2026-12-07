@@ -1,6 +1,6 @@
 import React from "react";
 import { Ic } from "../icons.jsx";
-import { db, state, useStore, emit, courseById, userById, enrolled, myCourses } from "../store.js";
+import { db, state, useStore, emit, courseById, enrolled, myCourses, lessonStudentIds, lessonStudents } from "../store.js";
 import { WD, pad, dstr, fmtDate, fmtDateShort, subjectColor } from "../utils.js";
 import { openCalendar, calView, calPrev, calNext, calToday, calCell, openLesson, calSlot } from "../actions.js";
 
@@ -9,10 +9,10 @@ const lessonDT = (l) => new Date(`${l.date}T${l.time}:00`);
 function calLessons(u, effCourse, effStudent) {
   let ls = db.lessons.filter((l) => {
     const c = courseById(l.courseId);
-    return c && (u.role === "tutor" ? c.tutorId === u.id : l.studentId === u.id);
+    return c && (u.role === "tutor" ? c.tutorId === u.id : lessonStudentIds(l).includes(u.id));
   });
   if (effCourse !== "all") ls = ls.filter((l) => l.courseId === effCourse);
-  if (u.role === "tutor" && effStudent !== "all") ls = ls.filter((l) => l.studentId === effStudent);
+  if (u.role === "tutor" && effStudent !== "all") ls = ls.filter((l) => lessonStudentIds(l).includes(effStudent));
   return ls;
 }
 function calDays() {
@@ -105,10 +105,10 @@ function CalTime({ u, ls, days }) {
                 const top = ((hh * 60 + mm) - h0 * 60) / 60 * H;
                 const height = Math.max(26, l.duration / 60 * H - 3);
                 const col = subjectColor(courseById(l.courseId)?.subject);
-                const s = userById(l.studentId);
+                const who = lessonStudents(l).map((s) => s.name).join(", ");
                 return (
                   <button className={"cal-event" + (lessonDT(l) < now ? " past" : "") + (l.status ? " " + l.status : "")} style={{ "--cc": col, top: top + "px", height: height + "px", left: `calc(${li * 100 / n}% + 2px)`, width: `calc(${100 / n}% - 6px)` }} data-action="open-lesson" data-id={l.id} key={l.id} onClick={() => openLesson(l.id)}>
-                    <span className="ce-t">{l.time} · {l.duration} мин{l.status ? <> · <span className="cal-flag">{statusLabel(l.status)}</span></> : null}</span><span className="ce-topic">{l.topic}</span><span className="ce-who">{s?.name || ""}</span>
+                    <span className="ce-t">{l.time} · {l.duration} мин{l.status ? <> · <span className="cal-flag">{statusLabel(l.status)}</span></> : null}</span><span className="ce-topic">{l.topic}</span><span className="ce-who">{who}</span>
                   </button>
                 );
               })}

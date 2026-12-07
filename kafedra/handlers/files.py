@@ -16,6 +16,13 @@ def download(ctx):
         hw = c.execute("SELECT * FROM homeworks WHERE id=?", (f["owner_id"],)).fetchone()
         course = course_or_404(c, hw["course_id"]) if hw else None
         allowed = course and (course["tutor_id"] == user["id"] or enrolled(c, course["id"], user["id"]))
+    elif f["owner_type"] == "lesson":
+        l = c.execute("SELECT * FROM lessons WHERE id=?", (f["owner_id"],)).fetchone()
+        course = course_or_404(c, l["course_id"]) if l else None
+        # конспект видят tutor курса и участники занятия (не все enrolled)
+        allowed = course and (course["tutor_id"] == user["id"] or c.execute(
+            "SELECT 1 FROM lesson_students WHERE lesson_id=? AND student_id=?",
+            (l["id"], user["id"])).fetchone())
     elif f["owner_type"] == "question":
         q = c.execute("SELECT * FROM questions WHERE id=?", (f["owner_id"],)).fetchone()
         hw = c.execute("SELECT * FROM homeworks WHERE id=?", (q["hw_id"],)).fetchone() if q else None

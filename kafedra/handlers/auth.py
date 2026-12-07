@@ -111,7 +111,7 @@ def migrate(ctx):
                    u.get("createdAt", now_ms()),
                    gen_invite_code(c) if u["role"] == "tutor" else None))
     for x in b.get("courses", []):
-        c.execute("INSERT OR IGNORE INTO courses VALUES(?,?,?,?,?,?,?)",
+        c.execute("INSERT OR IGNORE INTO courses(id,tutor_id,title,subject,descr,code,created_at) VALUES(?,?,?,?,?,?,?)",
                   (x["id"], x["tutorId"], x["title"], x["subject"], x.get("desc", ""),
                    x["code"], x.get("createdAt", now_ms())))
     for x in b.get("enrollments", []):
@@ -121,6 +121,7 @@ def migrate(ctx):
         c.execute("INSERT OR IGNORE INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded) VALUES(?,?,?,?,?,?,?,?)",
                   (x["id"], x["courseId"], x["studentId"], x["date"], x["time"],
                    x.get("duration", 60), x["topic"], 1 if x.get("reminded") else 0))
+    c.execute("INSERT OR IGNORE INTO lesson_students(lesson_id,student_id) SELECT id, student_id FROM lessons")
     for x in b.get("homeworks", []):
         c.execute("INSERT OR IGNORE INTO homeworks VALUES(?,?,?,?,?,?,?,'text','until_grade')",
                   (x["id"], x["courseId"], x["title"], x.get("desc", ""), x["due"],

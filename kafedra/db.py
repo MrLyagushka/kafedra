@@ -1,4 +1,4 @@
-"""Схема SQLite (12 таблиц) и подключение."""
+"""Схема SQLite (13 таблиц) и подключение."""
 import os
 import sqlite3
 
@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS lessons(
   date TEXT NOT NULL, time TEXT NOT NULL, duration INTEGER NOT NULL,
   topic TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0,
   series_id TEXT, series_idx INTEGER NOT NULL DEFAULT 0, status TEXT);
+CREATE TABLE IF NOT EXISTS lesson_students(
+  lesson_id TEXT NOT NULL, student_id TEXT NOT NULL,
+  UNIQUE(lesson_id, student_id));
 CREATE TABLE IF NOT EXISTS homeworks(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, title TEXT NOT NULL,
   descr TEXT NOT NULL, due TEXT NOT NULL, student_id TEXT,
@@ -93,6 +96,13 @@ def init_db(db_path=None):
             c.execute("ALTER TABLE lessons ADD COLUMN series_idx INTEGER NOT NULL DEFAULT 0")
         if "status" not in lcols:
             c.execute("ALTER TABLE lessons ADD COLUMN status TEXT")
+        # архив курсов: «удаление» = archived=1, данные не трогаем
+        ccols = [r[1] for r in c.execute("PRAGMA table_info(courses)")]
+        if "archived" not in ccols:
+            c.execute("ALTER TABLE courses ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+        # групповые занятия: участники в lesson_students; lessons.student_id
+        # остаётся (dormant, NOT NULL — первый ученик). Перенос идемпотентен.
+        c.execute("INSERT OR IGNORE INTO lesson_students(lesson_id,student_id) SELECT id, student_id FROM lessons")
         # оплаченные занятия: paid (NULL = не задано), paid_alerts — высланные пороги.
         # Колонки enrollments добавляются для совместимости, но больше не используются
         # (dormant, как files.data): счётчик живёт на связи репетитор↔ученик.

@@ -19,6 +19,7 @@ const P = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
   send: <path d="M21 3L10.5 13.5M21 3l-7 18-3.5-7.5L3 10z" />,
   file: <path d="M6 3h9l4 4v14H6zM15 3v4h4" />,
+  edit: <path d="M17 3a2.83 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />,
   tutor: <path d="M12 4L2 9l10 5 10-5zM6 11.5V17c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5" />,
   student: <><circle cx="12" cy="7.5" r="3.5" /><path d="M4.5 20.5c0-4.1 3.4-7 7.5-7s7.5 2.9 7.5 7" /></>,
 };

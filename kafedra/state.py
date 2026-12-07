@@ -19,10 +19,12 @@ def state(c, user):
     run_reminders(c)
     run_paid_alerts(c)
     me = user["id"]
+    # архивные курсы скрыты везде (счётчик оплаченных их не касается — helpers)
     tutor_courses = {r["id"] for r in c.execute(
-        "SELECT id FROM courses WHERE tutor_id=?", (me,))}
+        "SELECT id FROM courses WHERE tutor_id=? AND archived=0", (me,))}
     joined = {r["course_id"] for r in c.execute(
-        "SELECT course_id FROM enrollments WHERE student_id=?", (me,))}
+        "SELECT e.course_id FROM enrollments e JOIN courses co ON co.id=e.course_id"
+        " WHERE e.student_id=? AND co.archived=0", (me,))}
     my_courses = tutor_courses | joined
     all_courses = c.execute("SELECT * FROM courses").fetchall()
     courses = [{"id": r["id"], "tutorId": r["tutor_id"], "title": r["title"],
@@ -50,14 +52,22 @@ def state(c, user):
                             "studentId": r["student_id"], "joinedAt": r["joined_at"]})
     users = [pub_user(r) for r in c.execute("SELECT * FROM users")
              if r["id"] in visible_users]
+    ls_map = {}
+    for r in c.execute("SELECT lesson_id,student_id FROM lesson_students"):
+        ls_map.setdefault(r["lesson_id"], []).append(r["student_id"])
+    lesson_files = {}
+    for r in c.execute("SELECT id,owner_id,name,size FROM files WHERE owner_type='lesson' ORDER BY uploaded_at"):
+        lesson_files.setdefault(r["owner_id"], []).append(
+            {"id": r["id"], "name": r["name"], "size": r["size"]})
     lessons = [{"id": r["id"], "courseId": r["course_id"], "studentId": r["student_id"],
+                "studentIds": ls_map.get(r["id"], []),
                 "date": r["date"], "time": r["time"], "duration": r["duration"],
                 "topic": r["topic"], "reminded": bool(r["reminded"]),
                 "seriesId": r["series_id"], "seriesIdx": r["series_idx"],
-                "status": r["status"]}
+                "status": r["status"], "files": lesson_files.get(r["id"], [])}
                for r in c.execute("SELECT * FROM lessons")
                if r["course_id"] in tutor_courses
-               or (r["student_id"] == me and r["course_id"] in my_courses)]
+               or (r["course_id"] in my_courses and me in ls_map.get(r["id"], ()))]
     tutors = {r["id"]: r["tutor_id"] for r in all_courses}
     homeworks = []
     for r in c.execute("SELECT * FROM homeworks"):
@@ -125,7 +135,7 @@ def seed_demo(c):
     c.execute("INSERT INTO teacher_links(id,tutor_id,student_id,created_at) VALUES(?,?,?,?)",
               (uid(), tutor, student, t))
     course = uid()
-    c.execute("INSERT INTO courses VALUES(?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO courses(id,tutor_id,title,subject,descr,code,created_at) VALUES(?,?,?,?,?,?,?)",
               (course, tutor, "Математика ЕГЭ · профиль", "Математика",
                "Подготовка к профильному ЕГЭ: разбор вариантов, тригонометрия, планиметрия, параметры.",
                "MATH24", t))
@@ -136,8 +146,10 @@ def seed_demo(c):
                          (4, "17:00", "Планиметрия: окружности"),
                          (8, "16:00", "Пробный вариант №12"),
                          (-3, "17:00", "Стереометрия: сечения")]:
+        lid = uid()
         c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded) VALUES(?,?,?,?,?,?,?,0)",
-                  (uid(), course, student, day(n), tm, 90, topic))
+                  (lid, course, student, day(n), tm, 90, topic))
+        c.execute("INSERT OR IGNORE INTO lesson_students(lesson_id,student_id) VALUES(?,?)", (lid, student))
     hw1, hw2 = uid(), uid()
     c.execute("INSERT INTO homeworks VALUES(?,?,?,?,?,?,?,'text','until_grade')",
               (hw1, course, "Вариант №7: задания 1–12",

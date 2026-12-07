@@ -67,6 +67,18 @@ export function enableNotifs() {
 }
 
 export const newCourse = () => openModal("course");
+export const openCourseEdit = (id) => { const c = courseById(id); if (c) openModal("course", { courseId: c.id }); };
+export const openCourseDelete = (id) => { const c = courseById(id); if (c) openModal("course-delete", { courseId: c.id }); };
+
+export async function editCourse(id, body) {
+  try { await api("/api/courses/edit", { id, ...body }); closeModal(); await refresh(); toast("Курс изменён"); }
+  catch (err) { toast(err.message, true); }
+}
+
+export async function deleteCourse(id) {
+  try { await api("/api/courses/delete", { id }); closeModal(); await refresh(); dash(); toast("Курс удалён"); }
+  catch (err) { toast(err.message, true); }
+}
 export function newLesson(studentId) { const c = courseById(state.courseId); if (c) openLessonModal(c, studentId || null); }
 export function openLessonModal(c, presetStudent, date, time) {
   if (!enrolled(c.id).length) { toast("Сначала подключите учеников к курсу", true); return; }
@@ -140,6 +152,7 @@ export const calToday = () => { state.calAnchor = new Date(); emit(); };
 export const calCell = (date) => { state.calView = "day"; state.calAnchor = new Date(date + "T00:00:00"); emit(); };
 export const openLesson = (id) => { const l = db.lessons.find((x) => x.id === id); if (l) openModal("lesson-view", { lessonId: l.id }); };
 export const editLesson = (id) => { const l = db.lessons.find((x) => x.id === id); if (l) openModal("lesson-edit", { lessonId: l.id }); };
+export const openLessonFiles = (id) => { const l = db.lessons.find((x) => x.id === id); if (l) openModal("lesson-files", { lessonId: l.id }); };
 
 export function calSlot(date, time) {
   const u = me();

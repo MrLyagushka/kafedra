@@ -3,11 +3,12 @@ import { Ic } from "../icons.jsx";
 import {
   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
   courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates, linkFor,
+  lessonStudentIds, lessonStudents,
 } from "../store.js";
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
 } from "../utils.js";
-import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent } from "../actions.js";
+import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
 import { HistoryBlock } from "./Course.jsx";
 
@@ -25,11 +26,13 @@ function FeatureModal({ fkey }) {
   );
 }
 
-/* ---------- COURSE ---------- */
-function CourseModal() {
+/* ---------- COURSE (create / edit) ---------- */
+function CourseModal({ courseId }) {
+  const c = courseId ? courseById(courseId) : null;
   async function onSubmit(e) {
     e.preventDefault();
     const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    if (c) { await editCourse(c.id, { title: get("title"), subject: get("subject"), descr: get("desc") }); return; }
     try {
       const j = await api("/api/courses", { title: get("title"), subject: get("subject"), desc: get("desc") });
       closeModal(); await refresh();
@@ -39,13 +42,29 @@ function CourseModal() {
   }
   return (
     <>
-      <ModalHead title="Новый курс" sub="Ученики подключатся к нему по коду приглашения." />
+      <ModalHead title={c ? "Изменить курс" : "Новый курс"} sub={c ? "Название, предмет и описание курса." : "Ученики подключатся к нему по коду приглашения."} />
       <form data-form="course" onSubmit={onSubmit}>
-        <div className="field"><label htmlFor="c-title">Название курса</label><input id="c-title" name="title" required maxLength={80} placeholder="Математика ЕГЭ · профиль" /></div>
-        <div className="field"><label htmlFor="c-subject">Предмет</label><select id="c-subject" name="subject">{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
-        <div className="field"><label htmlFor="c-desc">Описание</label><textarea id="c-desc" name="desc" maxLength={400} placeholder="Для кого курс, формат занятий, цели"></textarea></div>
-        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit">Создать курс</button></div>
+        <div className="field"><label htmlFor="c-title">Название курса</label><input id="c-title" name="title" required maxLength={80} placeholder="Математика ЕГЭ · профиль" defaultValue={c?.title || ""} /></div>
+        <div className="field"><label htmlFor="c-subject">Предмет</label><select id="c-subject" name="subject" defaultValue={c?.subject}>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="field"><label htmlFor="c-desc">Описание</label><textarea id="c-desc" name="desc" maxLength={400} placeholder="Для кого курс, формат занятий, цели" defaultValue={c?.desc || ""}></textarea></div>
+        <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit">{c ? <><Ic name="check" /> Сохранить</> : "Создать курс"}</button></div>
       </form>
+    </>
+  );
+}
+
+/* ---------- COURSE delete ---------- */
+function CourseDeleteModal({ courseId }) {
+  const c = courseById(courseId);
+  if (!c) return null;
+  return (
+    <>
+      <ModalHead title="Удалить курс" sub={`«${c.title}»`} />
+      <p style={{ fontSize: 14, lineHeight: 1.7, color: "var(--mut)" }}>Курс исчезнет у вас и у учеников навсегда; данные останутся в базе. Прошедшие занятия продолжат учитываться в остатке оплаченных.</p>
+      <div className="modal-actions">
+        <button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button>
+        <button type="button" className="btn btn-danger" data-action="delete-course" onClick={() => deleteCourse(c.id)}><Ic name="trash" /> Удалить</button>
+      </div>
     </>
   );
 }
@@ -56,30 +75,44 @@ function LessonModal({ courseId, presetStudent, date, time }) {
   const startWd = ((date ? new Date(date + "T00:00:00") : addDays(1)).getDay() + 6) % 7;
   const [repeat, setRepeat] = useState(false);
   const [wd, setWd] = useState(() => WD_FULL.map((_, i) => ({ on: i === startWd, time: time || "17:00" })));
+  const [sel, setSel] = useState(() => new Set(presetStudent ? [presetStudent] : studs[0] ? [studs[0].id] : []));
   const timeRef = useRef(null);
+  const filesRef = useRef(null);
+  const toggleStudent = (id, on) => setSel((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
 
   async function onSubmit(e) {
     e.preventDefault();
     const f = e.currentTarget;
     const get = (k) => String(new FormData(f).get(k) || "").trim();
+    const studentIds = studs.filter((s) => sel.has(s.id)).map((s) => s.id);
+    if (!studentIds.length) { toast("Выберите хотя бы одного ученика", true); return; }
     try {
+      const files = await readFiles(filesRef.current);
+      if (files.length > 5) { toast("Не больше 5 файлов конспекта", true); return; }
       let series = null;
       if (repeat) {
         const weekdays = wd.map((w, i) => ({ weekday: i, time: w.time })).filter((_, i) => wd[i].on);
         if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
         series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
       }
-      const j = await api("/api/lessons", { courseId: get("courseId"), studentId: get("studentId"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series });
+      const j = await api("/api/lessons", { courseId: get("courseId"), studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
       closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
     } catch (err) { toast(err.message, true); }
   }
 
   return (
     <>
-      <ModalHead title="Назначить занятие" sub="Дата и время — любые, для конкретного ученика." />
+      <ModalHead title="Назначить занятие" sub="Дата и время — любые, для одного или нескольких учеников." />
       <form data-form="lesson" onSubmit={onSubmit}>
         <input type="hidden" name="courseId" value={courseId} />
-        <div className="field"><label htmlFor="l-student">Ученик</label><select id="l-student" name="studentId" defaultValue={presetStudent || studs[0]?.id}>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
+        <div className="field"><label>Ученики — отметьте хотя бы одного</label>
+          <div className="wdpick">{studs.map((s) => (
+            <label className={"wdrow" + (sel.has(s.id) ? " on" : "")} key={s.id}>
+              <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => toggleStudent(s.id, e.target.checked)} />
+              <span>{s.name}</span>
+            </label>
+          ))}</div>
+        </div>
         <div className="frow">
           <div className="field"><label htmlFor="l-date">Дата</label><input id="l-date" name="date" type="date" required min={dstr(new Date())} defaultValue={date || dstr(addDays(1))} /></div>
           <div className="field"><label htmlFor="l-time">Время</label><input id="l-time" name="time" type="time" required defaultValue={time || "17:00"} ref={timeRef} /></div>
@@ -110,6 +143,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
           <div className="field"><label htmlFor="l-topics">Чередование тем (по одной в строке, необязательно)</label><textarea id="l-topics" name="topics" style={{ minHeight: 64 }} placeholder={"Теория\nПрактика"}></textarea></div>
           <div className="hint">Темы циклически чередуются из списка по всем занятиям серии.</div>
         </div>
+        <div className="field"><label>Конспект (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="l-files" type="file" multiple ref={filesRef} /></div><div className="hint">Материалы занятия — увидят все отмеченные ученики.</div></div>
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="cal" /> Назначить</button></div>
       </form>
     </>
@@ -136,7 +170,7 @@ function LessonStatusControls({ l }) {
 function LessonViewModal({ lessonId }) {
   const l = db.lessons.find((x) => x.id === lessonId);
   if (!l) return null;
-  const c = courseById(l.courseId), s = userById(l.studentId);
+  const c = courseById(l.courseId), studs = lessonStudents(l);
   const isTutor = me()?.role === "tutor";
   const past = lessonDT(l) < new Date();
   const chain = lessonChain(l);
@@ -148,7 +182,7 @@ function LessonViewModal({ lessonId }) {
           {past ? <span className="status st-none">прошло</span> : <span className="status st-done">запланировано</span>}
           {l.status ? <span className={"status " + (l.status === "cancelled" ? "st-late" : "st-resched")}>{lessonStatusLabel(l.status)}</span> : null}
           {chain.length ? <span className="status st-wait">серия: {l.seriesIdx + 1} из {chain.length}</span> : null}</div>
-        <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · ученик: {s?.name || "—"}</div>
+        <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · {studs.length > 1 ? "ученики" : "ученик"}: {studs.map((s) => s.name).join(", ") || "—"}</div>
       </div>
       {isTutor ? <LessonStatusControls l={l} /> : null}
       <div className="modal-actions">
@@ -163,15 +197,23 @@ function LessonViewModal({ lessonId }) {
 /* ---------- LESSON edit ---------- */
 function LessonEditModal({ lessonId }) {
   const l = db.lessons.find((x) => x.id === lessonId);
+  const studs = enrolled(l?.courseId);
+  const [sel, setSel] = useState(() => new Set(lessonStudentIds(l || {}).filter((id) => studs.some((s) => s.id === id))));
+  const filesRef = useRef(null);
   if (!l) return null;
+  const toggleStudent = (id, on) => setSel((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
   const tail = lessonChain(l).filter((x) => x.seriesIdx >= l.seriesIdx);
   const durs = [45, 60, 90, 120];
   if (!durs.includes(l.duration)) durs.push(l.duration);
   async function onSubmit(e) {
     e.preventDefault();
     const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    const studentIds = studs.filter((s) => sel.has(s.id)).map((s) => s.id);
+    if (!studentIds.length) { toast("Выберите хотя бы одного ученика", true); return; }
     try {
-      const j = await api("/api/lessons/edit", { id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one" });
+      const files = await readFiles(filesRef.current);
+      if (files.length > 5) { toast("Не больше 5 файлов конспекта", true); return; }
+      const j = await api("/api/lessons/edit", { id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one", studentIds, files });
       closeModal(); await refresh(); toast(j.count > 1 ? `Изменено занятий в цепочке: ${j.count}` : "Занятие изменено");
     } catch (err) { toast(err.message, true); }
   }
@@ -180,6 +222,14 @@ function LessonEditModal({ lessonId }) {
       <ModalHead title="Изменить занятие" sub={l.topic} />
       <form data-form="lesson-edit" onSubmit={onSubmit}>
         <input type="hidden" name="id" value={l.id} />
+        <div className="field"><label>Ученики — отметьте хотя бы одного</label>
+          <div className="wdpick">{studs.map((s) => (
+            <label className={"wdrow" + (sel.has(s.id) ? " on" : "")} key={s.id}>
+              <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => toggleStudent(s.id, e.target.checked)} />
+              <span>{s.name}</span>
+            </label>
+          ))}</div>
+        </div>
         <div className="frow">
           <div className="field"><label htmlFor="le-date">Дата</label><input id="le-date" name="date" type="date" required defaultValue={l.date} /></div>
           <div className="field"><label htmlFor="le-time">Время</label><input id="le-time" name="time" type="time" required defaultValue={l.time} /></div>
@@ -194,9 +244,24 @@ function LessonEditModal({ lessonId }) {
             <div className="hint">При переносе даты/времени остальные занятия цепочки сдвинутся на столько же; тема и длительность применятся ко всем выбранным.</div>
           </div>
         ) : null}
+        {l.files?.length ? <div className="field"><label>Прикреплённый конспект</label><div className="filelist">{l.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
+        <div className="field"><label>Добавить файлы конспекта (до 5, 10 МБ каждый)</label><div className="fielddrop"><input id="le-files" type="file" multiple ref={filesRef} /></div><div className="hint">Новые файлы добавятся к уже прикреплённым.</div></div>
         <LessonStatusControls l={l} />
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="check" /> Сохранить</button></div>
       </form>
+    </>
+  );
+}
+
+/* ---------- LESSON files (конспект, скачивание) ---------- */
+function LessonFilesModal({ lessonId }) {
+  const l = db.lessons.find((x) => x.id === lessonId);
+  if (!l) return null;
+  return (
+    <>
+      <ModalHead title="Конспект занятия" sub={`${l.topic} · ${fmtDate(l.date)}`} />
+      {l.files?.length ? <div className="filelist">{l.files.map((f) => <FileDown f={f} key={f.id} />)}</div> : <Empty icon="file" t="Файлов нет" d="К этому занятию пока не прикреплён конспект." />}
+      <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button></div>
     </>
   );
 }
@@ -566,10 +631,12 @@ function ProfileModal() {
 function renderModal() {
   switch (modal.kind) {
     case "feature": return <FeatureModal fkey={modal.key} />;
-    case "course": return <CourseModal />;
+    case "course": return <CourseModal courseId={modal.courseId} />;
+    case "course-delete": return <CourseDeleteModal courseId={modal.courseId} />;
     case "lesson": return <LessonModal courseId={modal.courseId} presetStudent={modal.presetStudent} date={modal.date} time={modal.time} />;
     case "lesson-view": return <LessonViewModal lessonId={modal.lessonId} />;
     case "lesson-edit": return <LessonEditModal lessonId={modal.lessonId} />;
+    case "lesson-files": return <LessonFilesModal lessonId={modal.lessonId} />;
     case "hw-new": return <HwNewModal courseId={modal.courseId} />;
     case "hw-detail": return <HwDetailModal hwId={modal.hwId} />;
     case "hw-submit": return <HwSubmitModal hwId={modal.hwId} />;

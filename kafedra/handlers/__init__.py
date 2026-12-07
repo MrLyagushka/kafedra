@@ -17,6 +17,8 @@ ROUTES = {
     ("POST", "/api/migrate"): auth.migrate,
     ("GET", "/api/state"): state.get_state,
     ("POST", "/api/courses"): courses.create_course,
+    ("POST", "/api/courses/edit"): courses.edit_course,
+    ("POST", "/api/courses/delete"): courses.delete_course,
     ("POST", "/api/join"): courses.join,
     ("POST", "/api/assign-student"): courses.assign_student,
     ("POST", "/api/unlink-student"): courses.unlink_student,
