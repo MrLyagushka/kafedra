@@ -1,7 +1,7 @@
-"""Домашние задания: создание (текст/тест, вопросы, файлы)."""
+"""Домашние задания: создание, переназначение, привязка к уроку."""
 import json
 
-from ..helpers import (ApiError, course_or_404, enrolled, file_meta, notify,
+from ..helpers import (ApiError, course_or_404, enrolled, notify_hw,
                        now_ms, save_files, uid, valid_date, valid_time)
 
 
@@ -38,11 +38,13 @@ def create_homework(ctx):
     if len(questions) > 30:
         raise ApiError("Не больше 30 вопросов")
     sid = b.get("studentId") or None
-    if sid and not enrolled(c, course["id"], sid):
+    # 'none' — черновик «никому»: без проверки enrolled и без уведомлений
+    if sid and sid != "none" and not enrolled(c, course["id"], sid):
         raise ApiError("Ученик не подключён к курсу")
     hid = uid()
     allow_edit = b.get("allowEdit") if b.get("allowEdit") in ("until_grade", "never", "always") else "until_grade"
-    c.execute("INSERT INTO homeworks VALUES(?,?,?,?,?,?,?,?,?)",
+    c.execute("INSERT INTO homeworks(id,course_id,title,descr,due,student_id,created_at,kind,allow_edit)"
+              " VALUES(?,?,?,?,?,?,?,?,?)",
               (hid, course["id"], title, desc, due, sid, now_ms(), kind, allow_edit))
     for i, q in enumerate(questions):
         qid = uid()
@@ -54,16 +56,52 @@ def create_homework(ctx):
             raise ApiError("Не больше 3 файлов на вопрос")
         save_files(c, "question", qid, user["id"], qfiles)
     save_files(c, "hw", hid, user["id"], b.get("files"))
-    nfiles = c.execute("SELECT COUNT(*) FROM files WHERE owner_type='hw' AND owner_id=?",
-                       (hid,)).fetchone()[0]
-    targets = [sid] if sid else [r["student_id"] for r in c.execute(
-        "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))]
-    label = "Тест" if kind == "test" else "Новое ДЗ"
+    targets = [] if sid == "none" else ([sid] if sid else [r["student_id"] for r in c.execute(
+        "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))])
+    hw = {"id": hid, "title": title, "due": due, "kind": kind}
     for t in targets:
-        notify(c, t, f"{label} по курсу «{course['title']}»: «{title}». Дедлайн {due.replace('T', ' ')}."
-               + (f" Файлов: {nfiles}." if nfiles else ""),
-               "hw", {"courseId": course["id"], "tab": "hw", "hwId": hid})
+        notify_hw(c, course, hw, t)
     return {"ok": True, "id": hid}
+
+
+def _hw_or_404(c, b, user):
+    hw = c.execute("SELECT * FROM homeworks WHERE id=?", (b.get("hwId"),)).fetchone()
+    if not hw:
+        raise ApiError("ДЗ не найдено", 404)
+    course = course_or_404(c, hw["course_id"], user, tutor_only=True)
+    return hw, course
+
+
+def reassign_homework(ctx):
+    """Переназначение созданного ДЗ ученику курса (сброс привязки к уроку)."""
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    hw, course = _hw_or_404(c, b, user)
+    sid = b.get("studentId")
+    if not sid or not enrolled(c, course["id"], sid):
+        raise ApiError("Ученик не подключён к курсу")
+    c.execute("UPDATE homeworks SET student_id=?, lesson_id=NULL, lesson_issued=0 WHERE id=?",
+              (sid, hw["id"]))
+    c.execute("DELETE FROM hw_students WHERE hw_id=?", (hw["id"],))
+    notify_hw(c, course, hw, sid)
+    return {"ok": True}
+
+
+def link_homework_lesson(ctx):
+    """Привязка ДЗ к уроку того же курса (null/'' — отвязать).
+
+    Авто-выдача участникам урока при его начале — helpers.run_lesson_hw.
+    """
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    hw, course = _hw_or_404(c, b, user)
+    lid = b.get("lessonId") or None
+    if lid:
+        l = c.execute("SELECT course_id FROM lessons WHERE id=?", (lid,)).fetchone()
+        if not l or l["course_id"] != hw["course_id"]:
+            raise ApiError("Занятие не найдено в курсе этого ДЗ")
+    c.execute("UPDATE homeworks SET lesson_id=?, lesson_issued=0 WHERE id=?", (lid, hw["id"]))
+    return {"ok": True}
 
 
 def update_homework_desc(ctx):

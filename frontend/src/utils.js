@@ -11,6 +11,28 @@ export const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]
 export const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " МБ" : n > 1024 ? Math.round(n / 1024) + " КБ" : n + " Б";
 export const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
+/* Канон одночлена: ровно один числовой коэффициент (целый/десятичный с . или ,)
+   в любом месте + буквы-переменные в любом порядке. Иначе null (не одночлен). */
+function monomialCanon(s) {
+  const t = norm(s).replace(/\s+/g, "");
+  if (!/[0-9]/.test(t) || !/[a-zа-яё]/.test(t)) return null;
+  const nums = t.match(/[0-9]*[.,]?[0-9]+/g) || [];
+  if (nums.length !== 1) return null;
+  const letters = t.replace(nums[0], "");
+  if (!/^[a-zа-яё]+$/.test(letters)) return null; /* посторонние символы (^, +, скобки…) — не одночлен */
+  const coef = Number(nums[0].replace(",", "."));
+  if (!Number.isFinite(coef)) return null;
+  return coef + "|" + [...letters].sort().join("");
+}
+
+/* Автопроверка ответа: дословно (norm) либо, если ОБА ответа — одночлены
+   (цифра+буквы), канонически: 14mn=14nm=nm14, 2x=x2. Числа и слова — дословно. */
+export function answersMatch(correct, given) {
+  if (norm(correct) === norm(given)) return true;
+  const a = monomialCanon(correct), b = monomialCanon(given);
+  return a !== null && a === b;
+}
+
 export const relTime = (ts) => {
   const m = Math.floor((Date.now() - ts) / 60000);
   if (m < 1) return "только что";

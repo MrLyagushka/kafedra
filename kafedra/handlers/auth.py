@@ -123,7 +123,8 @@ def migrate(ctx):
                    x.get("duration", 60), x["topic"], 1 if x.get("reminded") else 0))
     c.execute("INSERT OR IGNORE INTO lesson_students(lesson_id,student_id) SELECT id, student_id FROM lessons")
     for x in b.get("homeworks", []):
-        c.execute("INSERT OR IGNORE INTO homeworks VALUES(?,?,?,?,?,?,?,'text','until_grade')",
+        c.execute("INSERT OR IGNORE INTO homeworks(id,course_id,title,descr,due,student_id,created_at,kind,allow_edit)"
+                  " VALUES(?,?,?,?,?,?,?,'text','until_grade')",
                   (x["id"], x["courseId"], x["title"], x.get("desc", ""), x["due"],
                    x.get("studentId"), x.get("createdAt", now_ms())))
     for x in b.get("submissions", []):

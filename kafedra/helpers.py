@@ -120,6 +120,20 @@ def notify(c, user_id, text, kind="info", link=None):
                json.dumps(link) if link else None))
 
 
+def notify_hw(c, course, hw, student_id):
+    """Уведомление о ДЗ — единый формат создания/переназначения/авто-выдачи.
+
+    hw — строка homeworks (или dict с id/title/due/kind).
+    """
+    nfiles = c.execute("SELECT COUNT(*) FROM files WHERE owner_type='hw' AND owner_id=?",
+                       (hw["id"],)).fetchone()[0]
+    label = "Тест" if hw["kind"] == "test" else "Новое ДЗ"
+    notify(c, student_id,
+           f"{label} по курсу «{course['title']}»: «{hw['title']}». Дедлайн {hw['due'].replace('T', ' ')}."
+           + (f" Файлов: {nfiles}." if nfiles else ""),
+           "hw", {"courseId": course["id"], "tab": "hw", "hwId": hw["id"]})
+
+
 # ---------- файлы ----------
 MAX_FILES = 5
 MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -238,6 +252,37 @@ def run_reminders(c):
             notify(c, course["tutor_id"],
                    f"Скоро занятие с {word} {names}: «{l['topic']}», {when}.",
                    "lesson", link)
+
+
+def run_lesson_hw(c):
+    """Авто-выдача ДЗ, привязанных к уроку, при начале урока.
+
+    Вызывается вместе с run_reminders на каждом /api/state. Для каждого ДЗ
+    с lesson_id и lesson_issued=0: если урок начался (дата/время <= now),
+    не отменён и курс не архивный — выдаём всем lesson_students (hw_students),
+    переводим student_id в 'none' и уведомляем каждого. Флаг lesson_issued
+    защищает от повтора; пропущенные (будущий/отменённый урок) ждут следующего вызова.
+    """
+    now = datetime.datetime.now()
+    for hw in c.execute(
+            "SELECT * FROM homeworks WHERE lesson_id IS NOT NULL AND lesson_issued=0").fetchall():
+        l = c.execute("SELECT * FROM lessons WHERE id=?", (hw["lesson_id"],)).fetchone()
+        if not l:
+            continue
+        course = c.execute("SELECT * FROM courses WHERE id=?", (hw["course_id"],)).fetchone()
+        if not course or course["archived"] or l["status"] == "cancelled":
+            continue
+        try:
+            t = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
+        except ValueError:
+            continue
+        if t > now:
+            continue
+        for r in c.execute("SELECT student_id FROM lesson_students WHERE lesson_id=?", (l["id"],)):
+            c.execute("INSERT OR IGNORE INTO hw_students(hw_id,student_id) VALUES(?,?)",
+                      (hw["id"], r["student_id"]))
+            notify_hw(c, course, hw, r["student_id"])
+        c.execute("UPDATE homeworks SET student_id='none', lesson_issued=1 WHERE id=?", (hw["id"],))
 
 
 # ---------- оплаченные занятия ----------

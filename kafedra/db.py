@@ -1,4 +1,4 @@
-"""Схема SQLite (13 таблиц) и подключение."""
+"""Схема SQLite (14 таблиц) и подключение."""
 import os
 import sqlite3
 
@@ -35,7 +35,11 @@ CREATE TABLE IF NOT EXISTS homeworks(
   id TEXT PRIMARY KEY, course_id TEXT NOT NULL, title TEXT NOT NULL,
   descr TEXT NOT NULL, due TEXT NOT NULL, student_id TEXT,
   created_at INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'text',
-  allow_edit TEXT NOT NULL DEFAULT 'until_grade');
+  allow_edit TEXT NOT NULL DEFAULT 'until_grade',
+  lesson_id TEXT, lesson_issued INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS hw_students(
+  hw_id TEXT NOT NULL, student_id TEXT NOT NULL,
+  PRIMARY KEY(hw_id, student_id));
 CREATE TABLE IF NOT EXISTS questions(
   id TEXT PRIMARY KEY, hw_id TEXT NOT NULL, idx INTEGER NOT NULL, text TEXT NOT NULL,
   qtype TEXT NOT NULL DEFAULT 'input', correct TEXT NOT NULL DEFAULT '',
@@ -86,6 +90,11 @@ def init_db(db_path=None):
         hcols = [r[1] for r in c.execute("PRAGMA table_info(homeworks)")]
         if "allow_edit" not in hcols:
             c.execute("ALTER TABLE homeworks ADD COLUMN allow_edit TEXT NOT NULL DEFAULT 'until_grade'")
+        # ДЗ к уроку: lesson_id + флаг авто-выдачи; набор учеников — hw_students
+        if "lesson_id" not in hcols:
+            c.execute("ALTER TABLE homeworks ADD COLUMN lesson_id TEXT")
+        if "lesson_issued" not in hcols:
+            c.execute("ALTER TABLE homeworks ADD COLUMN lesson_issued INTEGER NOT NULL DEFAULT 0")
         scols = [r[1] for r in c.execute("PRAGMA table_info(submissions)")]
         if "edits" not in scols:
             c.execute("ALTER TABLE submissions ADD COLUMN edits INTEGER NOT NULL DEFAULT 0")
