@@ -15,7 +15,11 @@ def submit(ctx):
     course = course_or_404(c, hw["course_id"])
     if not enrolled(c, course["id"], user["id"]):
         raise ApiError("Вы не подключены к курсу", 403)
-    if hw["student_id"] and hw["student_id"] != user["id"]:
+    # лично выданное — только адресату; 'none' — участникам hw_students
+    # (авто-выдача к уроку); черновик 'none' без набора закрыт для всех
+    if (hw["student_id"] and hw["student_id"] != user["id"]
+            and not c.execute("SELECT 1 FROM hw_students WHERE hw_id=? AND student_id=?",
+                              (hw["id"], user["id"])).fetchone()):
         raise ApiError("Это задание выдано другому ученику", 403)
     text = str(b.get("text") or "").strip()
     if hw["kind"] == "test":

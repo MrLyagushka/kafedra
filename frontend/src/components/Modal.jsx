@@ -1,12 +1,12 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Ic } from "../icons.jsx";
 import {
   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
   courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates, linkFor,
-  lessonStudentIds, lessonStudents,
+  lessonStudentIds, lessonStudents, courseLessons, assignHomework, linkHomeworkLesson,
 } from "../store.js";
 import {
-  SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDT, dstr, addDays, initials, norm, readFiles,
+  SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
 } from "../utils.js";
 import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
@@ -291,6 +291,7 @@ const HW_PROMPT = `Опиши задание здесь и/или вставьт
 - text вопроса: обязательная строка, до 500 символов.
 - qtype="input": ученик вводит ответ; correct — необязательная строка до 500 символов для автопроверки.
 - qtype="choice": options — массив из 2–8 строк до 300 символов; correct обязан ТОЧНО совпадать с одним из options (либо укажи correctIndex — номер правильного варианта, начиная с 0).
+- Рандомно располагать правильный ответ, не ставить всегда на первое место.
 - Не добавляй других полей. Дедлайн, ученики и файлы задаются на сайте вручную.
 - Пиши на русском языке, если в задании не указано иное.`;
 
@@ -438,6 +439,7 @@ function HwNewModal({ courseId }) {
           <div className="field"><label htmlFor="h-due">Дедлайн</label><input id="h-due" name="due" type="datetime-local" required defaultValue={`${dstr(d)}T20:00`} /></div>
         </div>
         <div className="field"><label htmlFor="h-edit">Изменение ответа учеником</label><select id="h-edit" name="allowEdit" defaultValue="until_grade"><option value="until_grade">Можно изменять до оценки</option><option value="never">Запретить изменение</option><option value="always">Можно изменять всегда (после оценки тоже)</option></select></div>
+        <div className="field"><label htmlFor="h-for">Кому</label><select id="h-for" name="studentId" defaultValue=""><option value="">Всему курсу</option><option value="none">Никому</option>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
         <div className="field" id="desc-field"><label htmlFor="h-desc">{kind === "test" ? "Описание (необязательно)" : "Задание"}</label><textarea id="h-desc" name="desc" maxLength={2000} required={kind === "text"} placeholder={kind === "test" ? "Пояснение к тесту: что сделать, какие материалы использовать" : "Что нужно сделать, какие материалы использовать"}></textarea></div>
         <div className="field" id="qblock" hidden={kind !== "test"}>
           <label>Вопросы — ученик введёт ответ в поле под каждым</label>
@@ -473,10 +475,7 @@ function HwNewModal({ courseId }) {
           </div>
           <button type="button" className="btn btn-ghost btn-sm" data-action="add-question" onClick={addQuestion}><Ic name="plus" /> Добавить вопрос</button>
         </div>
-        <div className="frow">
-          <div className="field"><label htmlFor="h-for">Кому</label><select id="h-for" name="studentId" defaultValue=""><option value="">Всему курсу</option>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
-          <div className="field"><label>Материалы (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="h-files" type="file" multiple ref={hFilesRef} /></div></div>
-        </div>
+        <div className="field"><label>Материалы (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="h-files" type="file" multiple ref={hFilesRef} /></div></div>
         {pasteOpen ? (
           <div className="field hw-paste">
             <label htmlFor="h-json">JSON от ИИ — проверим поля и заполним форму</label>
@@ -522,15 +521,56 @@ function GradeForm({ sub }) {
 
 function HwDetailModal({ hwId }) {
   const h = db.homeworks.find((x) => x.id === hwId);
+  const descRef = useRef(null);
+  const [lessonSel, setLessonSel] = useState(h?.lessonId || "");
+  /* авто-рост textarea описания до ~70vh, дальше — скролл */
+  const growDesc = () => {
+    const ta = descRef.current;
+    if (!ta) return;
+    const max = Math.round(window.innerHeight * 0.7);
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, max) + "px";
+    ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden";
+  };
+  useEffect(() => { growDesc(); }, [hwId]);
+  useEffect(() => { setLessonSel(h?.lessonId || ""); }, [hwId, h?.lessonId]);
   if (!h) return null;
   const c = courseById(h.courseId);
   const targets = hwTargets(h);
+  const studs = enrolled(h.courseId);
+  const lessons = courseLessons(h.courseId);
+  const lesson = h.lessonId ? db.lessons.find((l) => l.id === h.lessonId) : null;
   async function saveDesc(e) {
     e.preventDefault();
     const desc = String(new FormData(e.currentTarget).get("desc") || "").trim();
     try {
       await api("/api/homework-desc", { hwId: h.id, desc });
       await refresh(); toast("Описание сохранено");
+    } catch (err) { toast(err.message, true); }
+  }
+  async function assignToStudent(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const sid = String(new FormData(form).get("studentId") || "");
+    if (!sid) { toast("Выберите ученика", true); return; }
+    try {
+      await assignHomework(h.id, sid);
+      form.reset();
+      await refresh(); toast("ДЗ назначено ученику");
+    } catch (err) { toast(err.message, true); }
+  }
+  async function bindLesson(e) {
+    e.preventDefault();
+    if (!lessonSel) { toast("Выберите урок", true); return; }
+    try {
+      await linkHomeworkLesson(h.id, lessonSel);
+      await refresh(); toast("ДЗ привязано к уроку");
+    } catch (err) { toast(err.message, true); }
+  }
+  async function unbindLesson() {
+    try {
+      await linkHomeworkLesson(h.id, null);
+      await refresh(); toast("ДЗ отвязано от урока");
     } catch (err) { toast(err.message, true); }
   }
   const body = targets.map((s) => {
@@ -544,10 +584,10 @@ function HwDetailModal({ hwId }) {
     if (h.kind === "test") {
       let ans = {}; try { ans = JSON.parse(sub.text); } catch (e) { /* ignore */ }
       const wc = h.questions.filter((q) => q.correct !== undefined);
-      if (wc.length) autoLine = ` · автопроверка ${wc.filter((q) => norm(ans[q.id]) === norm(q.correct)).length}/${wc.length}`;
+      if (wc.length) autoLine = ` · автопроверка ${wc.filter((q) => answersMatch(q.correct, ans[q.id])).length}/${wc.length}`;
       answersHTML = h.questions.map((q, i) => {
         const val = ans[q.id] || "";
-        const ok = q.correct !== undefined && val ? norm(val) === norm(q.correct) : null;
+        const ok = q.correct !== undefined && val ? answersMatch(q.correct, val) : null;
         const badge = ok === null ? null : <span className={"status " + (ok ? "st-done" : "st-late") + " qbadge"}>{ok ? "верно" : "неверно"}</span>;
         return (
           <div className="qa" key={q.id}><div className="qt">{i + 1}. {q.text}{badge}</div>
@@ -571,19 +611,47 @@ function HwDetailModal({ hwId }) {
       </div>
     );
   });
-  const sub = `${c.title} · дедлайн ${fmtDT(h.due)} · ${h.studentId ? "индивидуальное задание" : "весь курс"}${h.kind === "test" ? ` · тест, ${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}` : ""}`;
+  const audience = h.studentIds?.length ? `урок · ${h.studentIds.length} ${plural(h.studentIds.length, "ученик", "ученика", "учеников")}`
+    : h.studentId === "none" ? "никому (черновик)"
+    : h.studentId ? "индивидуальное задание" : "весь курс";
+  const sub = `${c.title} · дедлайн ${fmtDT(h.due)} · ${audience}${h.kind === "test" ? ` · тест, ${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}` : ""}`;
   return (
     <>
       <ModalHead title={h.title} sub={sub} />
       <form className="subcard" style={{ background: "rgba(0,0,0,.3)" }} onSubmit={saveDesc}>
         <div className="field" style={{ margin: 0 }}>
           <label htmlFor="hd-desc">Описание</label>
-          <textarea id="hd-desc" name="desc" maxLength={2000} defaultValue={h.desc || ""} placeholder="Пояснение к заданию: что сделать, какие материалы использовать" />
+          <textarea id="hd-desc" name="desc" ref={descRef} onInput={growDesc} maxLength={2000} defaultValue={h.desc || ""} placeholder="Пояснение к заданию: что сделать, какие материалы использовать" />
           <div><button className="btn btn-ghost btn-sm" type="submit" data-action="hw-save-desc"><Ic name="check" /> Сохранить описание</button></div>
         </div>
       </form>
       {h.files?.length ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta">Материалы</div><div className="filelist">{h.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
-      {targets.length ? body : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
+      <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}>
+        <div className="gmeta">Назначение</div>
+        <form className="gradeline" data-form="hw-assign" onSubmit={assignToStudent}>
+          <div className="field"><label htmlFor="hd-assign">Ученик курса</label>
+            <select id="hd-assign" name="studentId" defaultValue="">
+              <option value="" disabled>Выберите ученика</option>
+              {studs.map((s) => <option value={s.id} key={s.id}>{s.name}{targets.some((t) => t.id === s.id) ? " · назначено" : ""}</option>)}
+            </select>
+          </div>
+          <button className="btn btn-ghost btn-sm" type="submit" data-action="hw-assign" style={{ marginBottom: 1 }}><Ic name="plus" /> Назначить ученику</button>
+        </form>
+        <form className="gradeline" data-form="hw-lesson" onSubmit={bindLesson} style={{ marginTop: 10 }}>
+          <div className="field"><label htmlFor="hd-lesson">Урок курса</label>
+            <select id="hd-lesson" name="lessonId" value={lessonSel} onChange={(e) => setLessonSel(e.target.value)}>
+              <option value="" disabled>Выберите урок</option>
+              {lessons.map((l) => <option value={l.id} key={l.id}>{fmtDateShort(l.date)} {l.time} · {l.topic || "без темы"}</option>)}
+            </select>
+          </div>
+          <button className="btn btn-ghost btn-sm" type="submit" data-action="hw-lesson" style={{ marginBottom: 1 }}><Ic name="cal" /> Привязать к уроку</button>
+          {h.lessonId ? <button type="button" className="btn btn-ghost btn-sm" data-action="hw-lesson-unlink" onClick={unbindLesson} style={{ marginBottom: 1 }}>Отвязать</button> : null}
+        </form>
+        {lesson ? <div className="gmeta" style={{ marginTop: 8, marginBottom: 0 }}>Текущий урок: {fmtDT(lessonDT(lesson))}{lesson.topic ? ` · ${lesson.topic}` : ""} — при старте урока ДЗ получат все его ученики.</div> : null}
+      </div>
+      {targets.length ? body
+        : h.studentId === "none" ? <Empty icon="hw" t="ДЗ никому не назначено" d="Это черновик. Назначьте ученика выше или привяжите ДЗ к уроку — ученики получат его при старте урока." />
+        : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
       <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button></div>
     </>
   );
@@ -628,7 +696,7 @@ function HwSubmitModal({ hwId }) {
     ? h.questions.map((q, i) => {
         let badge = null;
         if (sub && q.correct !== undefined) {
-          const ok = norm(prev[q.id]) === norm(q.correct);
+          const ok = answersMatch(q.correct, prev[q.id]);
           badge = <span className={"status " + (ok ? "st-done" : "st-late") + " qbadge"}>{ok ? "верно" : "неверно"}</span>;
         }
         const qfiles = q.files?.length ? <div className="filelist" style={{ marginBottom: 8 }}>{q.files.map((f) => <FileDown f={f} key={f.id} />)}</div> : null;

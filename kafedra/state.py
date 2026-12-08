@@ -6,7 +6,8 @@ import os
 from . import config
 from .auth import hash_pass
 from .helpers import (file_meta, notify, now_ms, pub_user, remaining_paid,
-                      run_paid_alerts, run_reminders, sub_versions, uid)
+                      run_lesson_hw, run_paid_alerts, run_reminders,
+                      sub_versions, uid)
 
 
 def state(c, user):
@@ -17,6 +18,7 @@ def state(c, user):
     Форма ответа и имена полей сохранены — React-стор фильтрует клиентски.
     """
     run_reminders(c)
+    run_lesson_hw(c)
     run_paid_alerts(c)
     me = user["id"]
     # архивные курсы скрыты везде (счётчик оплаченных их не касается — helpers)
@@ -69,11 +71,17 @@ def state(c, user):
                if r["course_id"] in tutor_courses
                or (r["course_id"] in my_courses and me in ls_map.get(r["id"], ()))]
     tutors = {r["id"]: r["tutor_id"] for r in all_courses}
+    hw_students_map = {}
+    for r in c.execute("SELECT hw_id,student_id FROM hw_students"):
+        hw_students_map.setdefault(r["hw_id"], set()).add(r["student_id"])
     homeworks = []
     for r in c.execute("SELECT * FROM homeworks"):
         if r["course_id"] not in my_courses:
             continue
-        if r["course_id"] not in tutor_courses and r["student_id"] not in (None, me):
+        # ученик видит: на весь курс (NULL), лично ему или через hw_students
+        # (авто-выдача к уроку); 'none' не совпадает ни с чем — черновик скрыт
+        if (r["course_id"] not in tutor_courses and r["student_id"] not in (None, me)
+                and me not in hw_students_map.get(r["id"], ())):
             continue
         # правильные ответы видны репетитору и ученику только после сдачи работы
         may_see = tutors.get(r["course_id"]) == me or c.execute(
@@ -89,6 +97,8 @@ def state(c, user):
             qs.append(qd)
         homeworks.append({"id": r["id"], "courseId": r["course_id"], "title": r["title"],
                           "desc": r["descr"], "due": r["due"], "studentId": r["student_id"],
+                          "studentIds": sorted(hw_students_map.get(r["id"], ())),
+                          "lessonId": r["lesson_id"],
                           "createdAt": r["created_at"], "kind": r["kind"],
                           "allowEdit": r["allow_edit"], "questions": qs,
                           "files": file_meta(c, "hw", r["id"])})
@@ -151,11 +161,13 @@ def seed_demo(c):
                   (lid, course, student, day(n), tm, 90, topic))
         c.execute("INSERT OR IGNORE INTO lesson_students(lesson_id,student_id) VALUES(?,?)", (lid, student))
     hw1, hw2 = uid(), uid()
-    c.execute("INSERT INTO homeworks VALUES(?,?,?,?,?,?,?,'text','until_grade')",
+    c.execute("INSERT INTO homeworks(id,course_id,title,descr,due,student_id,created_at,kind,allow_edit)"
+              " VALUES(?,?,?,?,?,?,?,'text','until_grade')",
               (hw1, course, "Вариант №7: задания 1–12",
                "Решите задания 1–12 из варианта №7. Оформите решение письменно, ответы пришлите текстом. Особое внимание — заданию 12 (тригонометрическое уравнение).",
                f"{day(2)}T20:00", None, t - 2 * 86400000))
-    c.execute("INSERT INTO homeworks VALUES(?,?,?,?,?,?,?,'text','until_grade')",
+    c.execute("INSERT INTO homeworks(id,course_id,title,descr,due,student_id,created_at,kind,allow_edit)"
+              " VALUES(?,?,?,?,?,?,?,'text','until_grade')",
               (hw2, course, "Тригонометрия: 10 уравнений",
                "Решите 10 уравнений из подборки (файл в чате). Для каждого укажите корни, принадлежащие отрезку [−π; π/2].",
                f"{day(5)}T20:00", None, t - 86400000))
