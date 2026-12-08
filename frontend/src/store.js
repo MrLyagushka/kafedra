@@ -61,6 +61,7 @@ export async function api(path, body, method) {
 /* ---- обёртки API ДЗ ---- */
 export const assignHomework = (hwId, studentId) => api("/api/homework-assign", { hwId, studentId });
 export const linkHomeworkLesson = (hwId, lessonId) => api("/api/homework-lesson", { hwId, lessonId });
+export const deleteHomework = (hwId) => api("/api/homework-delete", { hwId });
 
 let knownNotifs = null;
 let assetVer = null;
