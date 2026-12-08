@@ -3,7 +3,7 @@
 import {
   state, db, me, token, api, refresh, go, emit, toast, openModal, closeModal,
   startSession, endSession, courseById, userById, myCourses, enrolled,
-  histOpen,
+  histOpen, deleteHomework,
 } from "./store.js";
 import { dstr } from "./utils.js";
 
@@ -88,6 +88,13 @@ export const editPaid = (studentId) => openModal("paid", { studentId });
 export const newHw = () => { const c = courseById(state.courseId); if (c) openModal("hw-new", { courseId: c.id }); };
 export const openHw = (id) => { const h = db.homeworks.find((x) => x.id === id); if (h) openModal("hw-detail", { hwId: h.id }, true); };
 export const submitHw = (id) => { const h = db.homeworks.find((x) => x.id === id); if (h && me()) openModal("hw-submit", { hwId: h.id }); };
+
+export async function hwDelete(id) {
+  const h = db.homeworks.find((x) => x.id === id);
+  if (!h || !confirm(`Удалить ДЗ «${h.title}»? Ответы и оценки учеников будут удалены безвозвратно.`)) return;
+  try { await deleteHomework(id); closeModal(); await refresh(); toast("ДЗ удалено"); }
+  catch (err) { toast(err.message, true); }
+}
 
 export function copyCode(code) {
   (navigator.clipboard?.writeText(code) || Promise.reject()).then(() => toast("Код скопирован: " + code)).catch(() => toast("Код: " + code));

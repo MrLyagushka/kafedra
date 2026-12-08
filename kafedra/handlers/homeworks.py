@@ -1,8 +1,9 @@
-"""Домашние задания: создание, переназначение, привязка к уроку."""
+"""Домашние задания: создание, переназначение, привязка к уроку, удаление."""
 import json
 
-from ..helpers import (ApiError, course_or_404, enrolled, notify_hw,
-                       now_ms, save_files, uid, valid_date, valid_time)
+from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
+                       notify, notify_hw, now_ms, save_files, uid,
+                       valid_date, valid_time)
 
 
 def create_homework(ctx):
@@ -101,6 +102,39 @@ def link_homework_lesson(ctx):
         if not l or l["course_id"] != hw["course_id"]:
             raise ApiError("Занятие не найдено в курсе этого ДЗ")
     c.execute("UPDATE homeworks SET lesson_id=?, lesson_issued=0 WHERE id=?", (lid, hw["id"]))
+    return {"ok": True}
+
+
+def delete_homework(ctx):
+    """Полное удаление ДЗ владельцем курса: вопросы, ответы, файлы, связки.
+
+    Урок и paid-счётчики не затрагиваются; получатели выдачи узнают об удалении.
+    """
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    hw, course = _hw_or_404(c, b, user)
+    sids = [r["student_id"] for r in c.execute(
+        "SELECT student_id FROM hw_students WHERE hw_id=?", (hw["id"],))]
+    if not sids and hw["student_id"] != "none":
+        sids = [hw["student_id"]] if hw["student_id"] else [r["student_id"] for r in c.execute(
+            "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))]
+    fids = [r["id"] for r in c.execute(
+        "SELECT id FROM files WHERE (owner_type='hw' AND owner_id=?)"
+        " OR (owner_type='question' AND owner_id IN (SELECT id FROM questions WHERE hw_id=?))"
+        " OR (owner_type='submission' AND owner_id IN (SELECT id FROM submissions WHERE hw_id=?))",
+        (hw["id"], hw["id"], hw["id"]))]
+    delete_file_rows(c, fids)
+    c.execute("DELETE FROM submission_versions WHERE sub_id IN (SELECT id FROM submissions WHERE hw_id=?)",
+              (hw["id"],))
+    c.execute("DELETE FROM submissions WHERE hw_id=?", (hw["id"],))
+    c.execute("DELETE FROM questions WHERE hw_id=?", (hw["id"],))
+    c.execute("DELETE FROM hw_students WHERE hw_id=?", (hw["id"],))
+    c.execute("DELETE FROM notifications WHERE link LIKE ?", ('%"hwId": "' + hw["id"] + '"%',))
+    c.execute("DELETE FROM homeworks WHERE id=?", (hw["id"],))
+    for sid in sids:
+        notify(c, sid,
+               f"ДЗ «{hw['title']}» по курсу «{course['title']}» удалено репетитором.",
+               "hw", {"courseId": course["id"], "tab": "hw"})
     return {"ok": True}
 
 

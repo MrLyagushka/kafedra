@@ -8,7 +8,7 @@ import {
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
 } from "../utils.js";
-import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse } from "../actions.js";
+import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
 import { HistoryBlock } from "./Course.jsx";
 
@@ -652,6 +652,9 @@ function HwDetailModal({ hwId }) {
       {targets.length ? body
         : h.studentId === "none" ? <Empty icon="hw" t="ДЗ никому не назначено" d="Это черновик. Назначьте ученика выше или привяжите ДЗ к уроку — ученики получат его при старте урока." />
         : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
+      <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}>
+        <button type="button" className="btn btn-danger btn-sm" data-action="hw-delete" data-id={h.id} onClick={() => hwDelete(h.id)}><Ic name="trash" /> Удалить ДЗ</button>
+      </div>
       <div className="modal-actions"><button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button></div>
     </>
   );
