@@ -1,4 +1,4 @@
-"""Схема SQLite (14 таблиц) и подключение."""
+"""Схема SQLite (17 таблиц) и подключение."""
 import os
 import sqlite3
 
@@ -10,7 +10,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
   pass TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL,
-  tutor_code TEXT);
+  tutor_code TEXT, tg_code TEXT);
 CREATE TABLE IF NOT EXISTS teacher_links(
   id TEXT PRIMARY KEY, tutor_id TEXT NOT NULL, student_id TEXT NOT NULL,
   created_at INTEGER NOT NULL, paid INTEGER, paid_alerts TEXT,
@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS notifications(
   read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, link TEXT);
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tg_links(
+  id TEXT PRIMARY KEY, chat_id INTEGER NOT NULL UNIQUE, student_id TEXT NOT NULL,
+  mode TEXT, name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tg_sent(
+  key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tg_meta(
+  key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 
@@ -147,6 +154,12 @@ def init_db(db_path=None):
                   (SESSION_TTL_MS,))
         c.execute("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at<?",
                   (now_ms(),))
+        # личный код ученика для привязки Telegram-бота (генерируется лениво
+        # в /api/state и при регистрации); колонка — до gen_invite_code ниже
+        ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        if "tg_code" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN tg_code TEXT")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_tg_code ON users(tg_code)")
         # код репетитора для привязки учеников; старым репетиторам — генерируем
         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "tutor_code" not in ucols:

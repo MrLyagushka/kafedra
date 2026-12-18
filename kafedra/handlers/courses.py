@@ -132,6 +132,7 @@ def set_paid(ctx):
             raise ApiError("Число оплаченных занятий не может быть отрицательным")
     # сброс высланных порогов — при пополнении уведомления придут снова
     c.execute("UPDATE teacher_links SET paid=?, paid_alerts=NULL WHERE id=?", (paid, link["id"]))
+    c.execute("DELETE FROM tg_sent WHERE key LIKE 'paid:' || ? || ':%'", (link["id"],))
     return {"ok": True, "paid": paid}
 
 

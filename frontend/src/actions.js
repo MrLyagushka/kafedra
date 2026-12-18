@@ -100,6 +100,18 @@ export function copyCode(code) {
   (navigator.clipboard?.writeText(code) || Promise.reject()).then(() => toast("Код скопирован: " + code)).catch(() => toast("Код: " + code));
 }
 
+export async function tgRegenCode() {
+  if (!confirm("Обновить код Telegram? Старый код перестанет работать, уже привязанные чаты останутся.")) return;
+  try { await api("/api/tg-code-regen", {}); await refresh(); toast("Код Telegram обновлён"); }
+  catch (err) { toast(err.message, true); }
+}
+
+export async function tgUnlink(linkId, name) {
+  if (!confirm(`Отключить чат «${name}»? Уведомления в него приходить не будут.`)) return;
+  try { await api("/api/tg-unlink", { linkId }); await refresh(); toast("Чат отключён"); }
+  catch (err) { toast(err.message, true); }
+}
+
 export async function delLesson(id) {
   try { await api("/api/lessons/" + id, null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
   catch (err) { toast(err.message, true); }

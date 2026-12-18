@@ -3,6 +3,9 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("KAFEDRA_DB") or os.path.join(ROOT, "kafedra.db")
+# Telegram-бот: пустой токен = бот выключен, сайт работает как раньше
+TG_TOKEN = os.environ.get("KAFEDRA_TG_TOKEN") or ""
+SITE_URL = (os.environ.get("KAFEDRA_URL") or "").rstrip("/")
 
 
 def uploads_dir(db_path=None):

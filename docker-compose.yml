@@ -7,6 +7,9 @@ services:
       KAFEDRA_PORT: "8000"
       KAFEDRA_DB: /data/kafedra.db
       KAFEDRA_UPLOADS: /data/uploads
+      # Telegram-бот и ссылки на сайт — из .env рядом с compose (пусто = выключено)
+      KAFEDRA_TG_TOKEN: ${KAFEDRA_TG_TOKEN:-}
+      KAFEDRA_URL: ${KAFEDRA_URL:-}
     volumes:
       - ./data:/data
       # зона контейнера = зона хоста: занятия хранятся wall-clock строками,

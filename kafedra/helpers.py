@@ -79,11 +79,12 @@ INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 def gen_invite_code(c):
-    """6-символьный код, уникальный и среди courses.code, и среди users.tutor_code."""
+    """6-символьный код, уникальный среди courses.code, users.tutor_code и users.tg_code."""
     while True:
         code = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(6))
         if (not c.execute("SELECT 1 FROM courses WHERE code=?", (code,)).fetchone()
-                and not c.execute("SELECT 1 FROM users WHERE tutor_code=?", (code,)).fetchone()):
+                and not c.execute("SELECT 1 FROM users WHERE tutor_code=?", (code,)).fetchone()
+                and not c.execute("SELECT 1 FROM users WHERE tg_code=?", (code,)).fetchone()):
             return code
 
 
@@ -318,7 +319,7 @@ def remaining_paid(c, link):
 
 
 def run_paid_alerts(c):
-    """Уведомления при остатке ровно 3 и ровно 1 — однократно на порог и связь.
+    """Уведомления при остатке 3, 1 и <=0 — однократно на порог и связь.
 
     Вызывается вместе с run_reminders на каждом /api/state. Высланные пороги
     хранятся в teacher_links.paid_alerts; при установке/изменении paid сбрасываются.
@@ -326,19 +327,29 @@ def run_paid_alerts(c):
     """
     for link in c.execute("SELECT * FROM teacher_links WHERE paid IS NOT NULL").fetchall():
         rem = remaining_paid(c, link)
-        if rem not in (3, 1):
+        threshold = rem if rem in (3, 1) else (0 if rem <= 0 else None)
+        if threshold is None:
             continue
         sent = {s for s in (link["paid_alerts"] or "").split(",") if s}
-        if str(rem) in sent:
+        if str(threshold) in sent:
             continue
         student = c.execute("SELECT * FROM users WHERE id=?", (link["student_id"],)).fetchone()
-        word = "оплаченное занятие" if rem == 1 else "оплаченных занятия"
-        notify(c, link["tutor_id"],
-               f"У ученика {student['name'] if student else ''} осталось {rem} {word}.",
-               "paid", {"tab": "students"})
-        notify(c, link["student_id"],
-               f"Осталось {rem} {word}.",
-               "paid")
-        sent.add(str(rem))
+        sname = student["name"] if student else ""
+        if threshold == 0:
+            notify(c, link["tutor_id"],
+                   f"У ученика {sname} закончились оплаченные занятия — оплатите абонемент.",
+                   "paid", {"tab": "students"})
+            notify(c, link["student_id"],
+                   "Оплаченные занятия закончились — оплатите абонемент.",
+                   "paid")
+        else:
+            word = "оплаченное занятие" if rem == 1 else "оплаченных занятия"
+            notify(c, link["tutor_id"],
+                   f"У ученика {sname} осталось {rem} {word}.",
+                   "paid", {"tab": "students"})
+            notify(c, link["student_id"],
+                   f"Осталось {rem} {word}.",
+                   "paid")
+        sent.add(str(threshold))
         c.execute("UPDATE teacher_links SET paid_alerts=? WHERE id=?",
                   (",".join(sorted(sent)), link["id"]))
