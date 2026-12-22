@@ -1,4 +1,5 @@
 # данные и运行时
+.env
 kafedra.db
 kafedra.db-shm
 kafedra.db-wal

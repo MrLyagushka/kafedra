@@ -5,9 +5,9 @@ import os
 
 from . import config
 from .auth import hash_pass
-from .helpers import (file_meta, notify, now_ms, pub_user, remaining_paid,
-                      run_lesson_hw, run_paid_alerts, run_reminders,
-                      sub_versions, uid)
+from .helpers import (file_meta, gen_invite_code, notify, now_ms, pub_user,
+                      remaining_paid, run_lesson_hw, run_paid_alerts,
+                      run_reminders, sub_versions, uid)
 
 
 def state(c, user):
@@ -121,6 +121,20 @@ def state(c, user):
     me_pub = pub_user(user)
     if user["role"] == "tutor":
         me_pub["tutorCode"] = user["tutor_code"]
+    if user["role"] == "student":
+        # личный код Telegram-бота: старым ученикам генерируем лениво
+        tg_code = user["tg_code"]
+        if not tg_code:
+            tg_code = gen_invite_code(c)
+            c.execute("UPDATE users SET tg_code=? WHERE id=?", (tg_code, me))
+        me_pub["tgCode"] = tg_code
+        bot = c.execute("SELECT value FROM tg_meta WHERE key='username'").fetchone()
+        me_pub["tgBot"] = bot["value"] if bot else None
+        me_pub["tgLinks"] = [
+            {"id": r["id"], "name": r["name"], "mode": r["mode"],
+             "createdAt": r["created_at"]}
+            for r in c.execute(
+                "SELECT * FROM tg_links WHERE student_id=? ORDER BY created_at", (me,))]
     return {"me": me_pub,
             "asset": int(os.path.getmtime(config.index_path()) * 1000),
             "db": {"users": users, "courses": courses, "enrollments": enrollments,

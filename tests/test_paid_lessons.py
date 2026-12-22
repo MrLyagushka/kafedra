@@ -5,7 +5,7 @@
 временная БД). Счётчик хранится в teacher_links.paid/paid_alerts; остаток =
 paid − пройденные занятия ученика во ВСЕХ курсах репетитора. Покрывает:
 установку/изменение/сброс paid, права и валидацию, агрегацию по курсам,
-уведомления ровно при остатке 3 и 1 (однократно на связь, сброс при изменении
+уведомления при остатке 3, 1 и <=0 (однократно на связь, сброс при изменении
 paid), мягкую миграцию старой БД (сумма enrollments.paid по курсам репетитора).
 
 Запуск: nix-shell -p python3 --run "python3 -m unittest discover -s tests -q"
@@ -212,7 +212,7 @@ class TestPaid(ApiTestCase):
         self._past_lesson(sc, days_ago=1)
         self.assertEqual(self._link(sc.student, sc)["remaining"], -1)
 
-    # ---------- уведомления при остатке 3 и 1 ----------
+    # ---------- уведомления при остатке 3, 1 и 0 ----------
     def test_alerts_at_3_and_1_once(self):
         sc = self._sc()
         self._set(sc, 5)
@@ -231,11 +231,14 @@ class TestPaid(ApiTestCase):
         self.state(sc.student)  # remaining 1 → порог (опрос учеником шлёт обоим)
         self.assertEqual(len(self._paid_notifs(sc.tutor, "осталось 1")), 1)
         self.assertEqual(len(self._paid_notifs(sc.student, "Осталось 1")), 1)
-        # остаток 0 — новых порогов нет
+        # остаток 0 — порог «закончились» однократно обоим
         self._past_lesson(sc, days_ago=1)
         self.state(sc.tutor)
-        self.assertEqual(len(self._paid_notifs(sc.tutor)), 2)
-        self.assertEqual(len(self._paid_notifs(sc.student)), 2)
+        self.assertEqual(len(self._paid_notifs(sc.tutor, "закончились")), 1)
+        self.assertEqual(len(self._paid_notifs(sc.student, "закончились")), 1)
+        self.state(sc.student)
+        self.assertEqual(len(self._paid_notifs(sc.tutor)), 3)
+        self.assertEqual(len(self._paid_notifs(sc.student)), 3)
 
     def test_alerts_skip_threshold_when_jumped_over(self):
         sc = self._sc()
