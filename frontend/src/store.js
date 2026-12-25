@@ -59,7 +59,9 @@ export async function api(path, body, method) {
 }
 
 /* ---- обёртки API ДЗ ---- */
-export const assignHomework = (hwId, studentId) => api("/api/homework-assign", { hwId, studentId });
+/* students: массив id — замена набора получателей; строка — назначение одному */
+export const assignHomework = (hwId, students) => api("/api/homework-assign",
+  Array.isArray(students) ? { hwId, studentIds: students } : { hwId, studentId: students });
 export const linkHomeworkLesson = (hwId, lessonId) => api("/api/homework-lesson", { hwId, lessonId });
 export const deleteHomework = (hwId) => api("/api/homework-delete", { hwId });
 
@@ -134,7 +136,7 @@ export const lessonStudents = (l) => lessonStudentIds(l).map(userById).filter(Bo
 export const courseHW = (cid) => db.homeworks.filter((h) => h.courseId === cid).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 export const hwSubs = (hid) => db.submissions.filter((s) => s.hwId === hid);
 export const subFor = (hid, sid) => db.submissions.find((s) => s.hwId === hid && s.studentId === sid);
-/* studentIds — набор учеников (выдача к уроку); studentId: ""/null=весь курс, "none"=никому (черновик), id=индивидуально */
+/* studentIds — набор учеников (выдача нескольким / к уроку); studentId: ""/null=весь курс, "none"=никому (черновик), id=индивидуально */
 export const hwTargets = (h) => { if (h.studentIds?.length) return h.studentIds.map(userById).filter(Boolean); if (h.studentId === "none") return []; return h.studentId ? [userById(h.studentId)].filter(Boolean) : enrolled(h.courseId); };
 export const nextLesson = (cid, sid) => courseLessons(cid).find((l) => (!sid || lessonStudentIds(l).includes(sid)) && lessonDT(l) > new Date());
 export const lessonChain = (l) => l.seriesId ? db.lessons.filter((x) => x.seriesId === l.seriesId).sort((a, b) => a.seriesIdx - b.seriesIdx) : [];

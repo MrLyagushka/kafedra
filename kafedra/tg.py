@@ -4,13 +4,17 @@
 long-polling getUpdates (команды /start, /mode, /stop, /help и кнопки режима)
 и таймер ~60 с, проверяющий события независимо от открытого сайта.
 
-Один чат привязан к одному ученику (tg_links, chat_id UNIQUE); режим —
-'parent' или 'student', выбирается кнопками после /start КОД.
+Один чат привязан к одному пользователю (tg_links, chat_id UNIQUE;
+student_id хранит id ученика ИЛИ репетитора). Режим: 'parent'/'student'
+выбирается кнопками после /start КОД ученика; код репетитора сразу
+привязывает в фиксированный режим 'tutor'.
 События: родитель — остаток оплаченных 1 и <=0 (однократно на цикл оплаты,
 сброс при изменении paid); ученик — дедлайн ДЗ через <=24 ч (однократно)
-и просроченное несданное ДЗ (ежедневно в 12:00, до сдачи).
+и просроченное несданное ДЗ (ежедневно в 12:00, до сдачи); репетитор —
+сдачи ДЗ его учеников (только после привязки чата, ключ на попытку)
+и остаток оплаченных 3/1/0 (однократно на цикл, сброс при изменении paid).
 Высланные события — в tg_sent; ключ включает chat_id, поэтому несколько
-чатов одного ученика получают уведомления независимо.
+чатов одного пользователя получают уведомления независимо.
 """
 import datetime
 import json
@@ -34,7 +38,8 @@ MODE_KEYBOARD = {"inline_keyboard": [[
 
 HELP = ("Я шлю уведомления о занятиях и домашних заданиях.\n\n"
         "Команды:\n"
-        "/start КОД — привязать к ученику (код — в его «Настройках» на сайте Кафедры)\n"
+        "/start КОД — привязаться (код — в «Настройках» на сайте Кафедры; "
+        "код ученика — режимы родитель/ученик, код репетитора — уведомления о сдачах ДЗ и оплате)\n"
         "/mode — сменить режим (родитель / ученик)\n"
         "/stop — отвязать\n"
         "/help — эта справка")
@@ -110,22 +115,33 @@ def _command(c, msg, chat_id, text):
         if not arg:
             if link:
                 return ("Вы уже привязаны. /mode — сменить режим, /stop — отвязать, /help — справка.", None)
-            return ("Чтобы привязаться, отправьте /start КОД — код есть в «Настройках» ученика на сайте Кафедры.", None)
-        student = c.execute("SELECT * FROM users WHERE tg_code=? AND role='student'",
-                            (arg.upper(),)).fetchone()
-        if not student:
-            return ("Код не найден. Проверьте код в «Настройках» ученика на сайте.", None)
+            return ("Чтобы привязаться, отправьте /start КОД — код есть в «Настройках» на сайте Кафедры.", None)
+        user = c.execute("SELECT * FROM users WHERE tg_code=?", (arg.upper(),)).fetchone()
+        if not user:
+            return ("Код не найден. Проверьте код в «Настройках» на сайте.", None)
         name = _tg_name(msg.get("from") or {})
+        if user["role"] == "tutor":
+            # код репетитора — фиксированный режим, без кнопок выбора
+            if link:
+                c.execute("UPDATE tg_links SET student_id=?, mode='tutor', name=? WHERE chat_id=?",
+                          (user["id"], name, chat_id))
+            else:
+                c.execute("INSERT INTO tg_links(id,chat_id,student_id,mode,name,created_at) VALUES(?,?,?,?,?,?)",
+                          (uid(), chat_id, user["id"], "tutor", name, now_ms()))
+            return (f"Привязано к репетитору {user['name']}. Буду сообщать о сдачах ДЗ "
+                    "и об остатке оплаченных занятий (3, 1, 0). /stop — отвязать.", None)
         if link:
             c.execute("UPDATE tg_links SET student_id=?, mode=NULL, name=? WHERE chat_id=?",
-                      (student["id"], name, chat_id))
+                      (user["id"], name, chat_id))
         else:
             c.execute("INSERT INTO tg_links(id,chat_id,student_id,mode,name,created_at) VALUES(?,?,?,?,?,?)",
-                      (uid(), chat_id, student["id"], None, name, now_ms()))
-        return (f"Привязано к ученику {student['name']}. Кто вы?", MODE_KEYBOARD)
+                      (uid(), chat_id, user["id"], None, name, now_ms()))
+        return (f"Привязано к ученику {user['name']}. Кто вы?", MODE_KEYBOARD)
     if cmd == "/mode":
         if not link:
-            return ("Сначала привяжитесь: /start КОД (код — в «Настройках» ученика на сайте).", None)
+            return ("Сначала привяжитесь: /start КОД (код — в «Настройках» на сайте).", None)
+        if link["mode"] == "tutor":
+            return ("Режим репетитора фиксирован: сдачи ДЗ и остаток оплаченных занятий. /stop — отвязать.", None)
         return ("Выберите режим:", MODE_KEYBOARD)
     if cmd == "/stop":
         if not link:
@@ -142,7 +158,7 @@ def _mode_callback(c, cb):
     chat_id = (cb.get("message") or {}).get("chat", {}).get("id")
     data = cb.get("data") or ""
     link = c.execute("SELECT * FROM tg_links WHERE chat_id=?", (chat_id,)).fetchone()
-    if not link or data not in ("mode:parent", "mode:student"):
+    if not link or link["mode"] == "tutor" or data not in ("mode:parent", "mode:student"):
         return (None, None)
     mode = data.split(":")[1]
     c.execute("UPDATE tg_links SET mode=? WHERE chat_id=?", (mode, chat_id))
@@ -259,17 +275,61 @@ def _student_events(c, token, link, student, now):
                 _mark(c, key)
 
 
+def _tutor_events(c, token, link, tutor):
+    # оплаченные: 3/1/0, однократно на порог цикла оплаты (сброс в set_paid)
+    for tl in c.execute(
+            "SELECT * FROM teacher_links WHERE tutor_id=? AND paid IS NOT NULL",
+            (tutor["id"],)):
+        rem = remaining_paid(c, tl)
+        threshold = rem if rem in (3, 1) else (0 if rem <= 0 else None)
+        if threshold is None:
+            continue
+        key = f"paid:{tl['id']}:{link['chat_id']}:{threshold}"
+        if _sent(c, key):
+            continue
+        student = c.execute("SELECT name FROM users WHERE id=?", (tl["student_id"],)).fetchone()
+        sname = student["name"] if student else ""
+        if threshold == 0:
+            text = (f"⚠️ У ученика {sname} закончились оплаченные занятия — "
+                    "напомните об оплате абонемента.")
+        else:
+            word = "оплаченное занятие" if rem == 1 else "оплаченных занятия"
+            text = f"📚 У ученика {sname} осталось {rem} {word}."
+        if _try_send(c, token, link["chat_id"], text):
+            _mark(c, key)
+    # сдачи ДЗ: только попытки после привязки чата; ключ на попытку (submitted_at)
+    for sub in c.execute(
+            "SELECT s.id, s.submitted_at, s.edits, h.title AS hw_title,"
+            " co.title AS course_title, co.archived, u.name AS student_name"
+            " FROM submissions s JOIN homeworks h ON h.id=s.hw_id"
+            " JOIN courses co ON co.id=h.course_id JOIN users u ON u.id=s.student_id"
+            " WHERE co.tutor_id=? AND s.submitted_at>=?",
+            (tutor["id"], link["created_at"])):
+        if sub["archived"]:
+            continue
+        key = f"sub:{sub['id']}:{link['chat_id']}:{sub['submitted_at']}"
+        if _sent(c, key):
+            continue
+        verb = "изменил ответ и сдал повторно" if sub["edits"] > 0 else "сдал работу"
+        text = (f"📥 {sub['student_name']} {verb} «{sub['hw_title']}» "
+                f"по курсу «{sub['course_title']}» — проверьте.{_site_link()}")
+        if _try_send(c, token, link["chat_id"], text):
+            _mark(c, key)
+
+
 def run_tg_events(c, token, now=None):
     """Один тик таймера: события по всем привязанным чатам с режимом."""
     now = now or datetime.datetime.now()
     for link in c.execute("SELECT * FROM tg_links WHERE mode IS NOT NULL").fetchall():
-        student = c.execute("SELECT * FROM users WHERE id=?", (link["student_id"],)).fetchone()
-        if not student:
+        user = c.execute("SELECT * FROM users WHERE id=?", (link["student_id"],)).fetchone()
+        if not user:
             continue
-        if link["mode"] == "parent":
-            _parent_events(c, token, link, student)
+        if link["mode"] == "tutor":
+            _tutor_events(c, token, link, user)
+        elif link["mode"] == "parent":
+            _parent_events(c, token, link, user)
         else:
-            _student_events(c, token, link, student, now)
+            _student_events(c, token, link, user, now)
     c.execute("DELETE FROM tg_sent WHERE sent_at<?", (now_ms() - SENT_TTL_MS,))
 
 
