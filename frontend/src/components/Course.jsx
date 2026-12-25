@@ -143,7 +143,7 @@ function HwRowTutor({ h }) {
       <div className="grow"><div className="t">{h.title}</div>
         <div className="d">
           {h.kind === "test" ? `Тест (${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}) · ` : ""}
-          {h.studentIds?.length ? `Урок: ${h.studentIds.length} ${plural(h.studentIds.length, "ученик", "ученика", "учеников")}`
+          {h.studentIds?.length ? `${h.lessonId ? "Урок" : "Выбранным"}: ${h.studentIds.length} ${plural(h.studentIds.length, "ученик", "ученика", "учеников")}`
             : h.studentId === "none" ? "Никому (черновик)"
             : h.studentId ? `Индивидуально: ${userById(h.studentId)?.name || ""}` : "Весь курс"}
           {" · дедлайн "}{fmtDT(h.due)}

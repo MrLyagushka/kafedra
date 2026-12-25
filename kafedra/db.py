@@ -160,6 +160,10 @@ def init_db(db_path=None):
         if "tg_code" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN tg_code TEXT")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_tg_code ON users(tg_code)")
+        # свой промт ДЗ репетитора (NULL = стандартный текст во фронтенде)
+        ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        if "hw_prompt" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN hw_prompt TEXT")
         # код репетитора для привязки учеников; старым репетиторам — генерируем
         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "tutor_code" not in ucols:

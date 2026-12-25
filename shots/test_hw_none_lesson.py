@@ -1,7 +1,7 @@
 import asyncio, datetime, json, os, time, sqlite3
 from playwright.async_api import async_playwright
 
-URL = "http://127.0.0.1:8000/"
+URL = os.environ.get("KAFEDRA_URL_TEST") or "http://127.0.0.1:8000/"
 TS = int(time.time())
 DB = os.environ.get("KAFEDRA_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kafedra.db")
 FUTURE = (datetime.date.today() + datetime.timedelta(days=3)).isoformat() + "T20:00"
@@ -31,7 +31,7 @@ async def open_hw_tab(page):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
         errs = []
         pt = await (await b.new_context(viewport={"width": 1440, "height": 900})).new_page()
         ps = await (await b.new_context(viewport={"width": 1440, "height": 900})).new_page()
@@ -69,9 +69,9 @@ async def main():
         await ps.evaluate("refresh()"); await ps.wait_for_timeout(400)
         print("NONE: hidden from student:", await ps.locator(f'[data-action="submit-hw"][data-id="{draft["id"]}"]').count() == 0)
 
-        # 3. ПЕРЕНАЗНАЧЕНИЕ через модалку просмотра
+        # 3. ПЕРЕНАЗНАЧЕНИЕ через модалку просмотра (чекбоксы получателей)
         await pt.click(f'[data-action="open-hw"][data-id="{draft["id"]}"]'); await pt.wait_for_timeout(300)
-        await pt.select_option('#hd-assign', sid)
+        await pt.locator('form[data-form="hw-assign"] .wdrow', has_text="Иван Петров").locator('input[type="checkbox"]').check()
         await pt.click('[data-action="hw-assign"]'); await pt.wait_for_timeout(600)
         await ps.evaluate("refresh()"); await ps.wait_for_timeout(400)
         print("REASSIGN: student now sees:", await ps.locator(f'[data-action="submit-hw"][data-id="{draft["id"]}"]').count() == 1)

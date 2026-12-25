@@ -34,6 +34,7 @@ ROUTES = {
     ("POST", "/api/homework-assign"): homeworks.reassign_homework,
     ("POST", "/api/homework-lesson"): homeworks.link_homework_lesson,
     ("POST", "/api/homework-delete"): homeworks.delete_homework,
+    ("POST", "/api/hw-prompt"): homeworks.set_hw_prompt,
     ("POST", "/api/submissions"): submissions.submit,
     ("POST", "/api/grade"): submissions.grade,
     ("POST", "/api/notifications/read"): notifications.mark_read,

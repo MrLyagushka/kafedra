@@ -27,7 +27,7 @@ def register(ctx):
     c.execute("INSERT INTO users(id,name,email,pass,role,created_at,tutor_code,tg_code) VALUES(?,?,?,?,?,?,?,?)",
               (uid_, name, email, hash_pass(pw), role, now_ms(),
                gen_invite_code(c) if role == "tutor" else None,
-               gen_invite_code(c) if role == "student" else None))
+               gen_invite_code(c)))
     notify(c, uid_, "Добро пожаловать! Создайте первый курс и поделитесь кодом с учениками." if role == "tutor"
            else "Добро пожаловать! Подключитесь к курсу по коду от репетитора.")
     return new_session(c, uid_)
@@ -95,12 +95,10 @@ def profile(ctx):
 
 
 def tg_code_regen(ctx):
-    """Новый личный код ученика для Telegram: старый перестаёт работать,
-    уже привязанные чаты остаются."""
+    """Новый личный код для Telegram (ученик или репетитор): старый
+    перестаёт работать, уже привязанные чаты остаются."""
     c = ctx.c
     user = ctx.auth()
-    if user["role"] != "student":
-        raise ApiError("Код Telegram есть только у учеников", 403)
     code = gen_invite_code(c)
     c.execute("UPDATE users SET tg_code=? WHERE id=?", (code, user["id"]))
     return {"ok": True, "tgCode": code}
@@ -110,8 +108,6 @@ def tg_unlink(ctx):
     """Отключение привязанного Telegram-чата (только своего)."""
     c, b = ctx.c, ctx.body
     user = ctx.auth()
-    if user["role"] != "student":
-        raise ApiError("Отключать чаты может только ученик", 403)
     row = c.execute("SELECT * FROM tg_links WHERE id=? AND student_id=?",
                     (b.get("linkId"), user["id"])).fetchone()
     if not row:

@@ -349,6 +349,9 @@ function HwNewModal({ courseId }) {
   const studs = enrolled(courseId);
   const d = addDays(3);
   const [kind, setKind] = useState("text");
+  const [forMode, setForMode] = useState("all");
+  const [sel, setSel] = useState(() => new Set());
+  const toggleStudent = (id, on) => setSel((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
   const [qs, setQs] = useState([{ key: ++qKeySeq, qtype: "input", optCount: 2, correctIdx: 0 }]);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -358,18 +361,19 @@ function HwNewModal({ courseId }) {
   const formRef = useRef(null);
 
   async function copyPrompt() {
+    const prompt = me()?.hwPrompt || HW_PROMPT;
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(HW_PROMPT);
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(prompt);
       else {
         const ta = document.createElement("textarea");
-        ta.value = HW_PROMPT; ta.style.cssText = "position:fixed;opacity:0";
+        ta.value = prompt; ta.style.cssText = "position:fixed;opacity:0";
         document.body.appendChild(ta); ta.select();
         const ok = document.execCommand("copy"); ta.remove();
         if (!ok) throw new Error("copy failed");
       }
       toast("Промт скопирован — отдайте его ИИ и вставьте ответ кнопкой «Вставить задание»");
     } catch (e) {
-      setPasteOpen(true); setPasteText(HW_PROMPT); setPasteErrors([]);
+      setPasteOpen(true); setPasteText(prompt); setPasteErrors([]);
       toast("Буфер обмена недоступен — промт показан в поле ниже, скопируйте вручную", true);
     }
   }
@@ -422,8 +426,11 @@ function HwNewModal({ courseId }) {
         }
       }
       if (hwKind === "test" && !questions.length) { toast("Добавьте хотя бы один вопрос", true); return; }
+      if (forMode === "some" && !sel.size) { toast("Выберите хотя бы одного ученика", true); return; }
+      const target = forMode === "some" ? { studentIds: studs.filter((s) => sel.has(s.id)).map((s) => s.id) }
+        : { studentId: forMode === "none" ? "none" : null };
       const files = await readFiles(hFilesRef.current);
-      await api("/api/homeworks", { courseId: get("courseId"), title: get("title"), desc: get("desc"), due: get("due"), studentId: get("studentId") || null, kind: hwKind, questions, files, allowEdit: get("allowEdit") });
+      await api("/api/homeworks", { courseId: get("courseId"), title: get("title"), desc: get("desc"), due: get("due"), ...target, kind: hwKind, questions, files, allowEdit: get("allowEdit") });
       closeModal(); await refresh(); toast(hwKind === "test" ? "Тест выдан" : "Задание выдано");
     } catch (err) { toast(err.message, true); }
   }
@@ -439,7 +446,20 @@ function HwNewModal({ courseId }) {
           <div className="field"><label htmlFor="h-due">Дедлайн</label><input id="h-due" name="due" type="datetime-local" required defaultValue={`${dstr(d)}T20:00`} /></div>
         </div>
         <div className="field"><label htmlFor="h-edit">Изменение ответа учеником</label><select id="h-edit" name="allowEdit" defaultValue="until_grade"><option value="until_grade">Можно изменять до оценки</option><option value="never">Запретить изменение</option><option value="always">Можно изменять всегда (после оценки тоже)</option></select></div>
-        <div className="field"><label htmlFor="h-for">Кому</label><select id="h-for" name="studentId" defaultValue=""><option value="">Всему курсу</option><option value="none">Никому</option>{studs.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}</select></div>
+        <div className="field"><label htmlFor="h-for">Кому</label>
+          <select id="h-for" value={forMode} onChange={(e) => setForMode(e.target.value)}>
+            <option value="all">Всему курсу</option><option value="none">Никому</option>
+            {studs.length ? <option value="some">Выбранным ученикам</option> : null}
+          </select>
+          {forMode === "some" ? (
+            <div className="wdpick" style={{ marginTop: 8 }}>{studs.map((s) => (
+              <label className={"wdrow" + (sel.has(s.id) ? " on" : "")} key={s.id}>
+                <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => toggleStudent(s.id, e.target.checked)} />
+                <span>{s.name}</span>
+              </label>
+            ))}</div>
+          ) : null}
+        </div>
         <div className="field" id="desc-field"><label htmlFor="h-desc">{kind === "test" ? "Описание (необязательно)" : "Задание"}</label><textarea id="h-desc" name="desc" maxLength={2000} required={kind === "text"} placeholder={kind === "test" ? "Пояснение к тесту: что сделать, какие материалы использовать" : "Что нужно сделать, какие материалы использовать"}></textarea></div>
         <div className="field" id="qblock" hidden={kind !== "test"}>
           <label>Вопросы — ученик введёт ответ в поле под каждым</label>
@@ -523,6 +543,16 @@ function HwDetailModal({ hwId }) {
   const h = db.homeworks.find((x) => x.id === hwId);
   const descRef = useRef(null);
   const [lessonSel, setLessonSel] = useState(h?.lessonId || "");
+  /* чекбоксы получателей: набор hw_students / один ученик / весь курс / черновик */
+  const initialRecips = () => h?.studentIds?.length ? h.studentIds
+    : h?.studentId === "none" ? []
+    : h?.studentId ? [h.studentId]
+    : enrolled(h?.courseId).map((s) => s.id);
+  const [recips, setRecips] = useState(() => new Set(initialRecips()));
+  const recipsKey = [hwId, h?.studentId, (h?.studentIds || []).join(","),
+    enrolled(h?.courseId).map((s) => s.id).join(",")].join("|");
+  useEffect(() => { setRecips(new Set(initialRecips())); }, [recipsKey]);
+  const toggleRecip = (id, on) => setRecips((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
   /* авто-рост textarea описания до ~70vh, дальше — скролл */
   const growDesc = () => {
     const ta = descRef.current;
@@ -548,15 +578,13 @@ function HwDetailModal({ hwId }) {
       await refresh(); toast("Описание сохранено");
     } catch (err) { toast(err.message, true); }
   }
-  async function assignToStudent(e) {
+  async function saveRecips(e) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const sid = String(new FormData(form).get("studentId") || "");
-    if (!sid) { toast("Выберите ученика", true); return; }
+    const ids = studs.filter((s) => recips.has(s.id)).map((s) => s.id);
+    if (!ids.length) { toast("Выберите хотя бы одного ученика", true); return; }
     try {
-      await assignHomework(h.id, sid);
-      form.reset();
-      await refresh(); toast("ДЗ назначено ученику");
+      await assignHomework(h.id, ids);
+      await refresh(); toast("Набор получателей сохранён");
     } catch (err) { toast(err.message, true); }
   }
   async function bindLesson(e) {
@@ -611,7 +639,7 @@ function HwDetailModal({ hwId }) {
       </div>
     );
   });
-  const audience = h.studentIds?.length ? `урок · ${h.studentIds.length} ${plural(h.studentIds.length, "ученик", "ученика", "учеников")}`
+  const audience = h.studentIds?.length ? `${h.lessonId ? "урок" : "выбранным"} · ${h.studentIds.length} ${plural(h.studentIds.length, "ученик", "ученика", "учеников")}`
     : h.studentId === "none" ? "никому (черновик)"
     : h.studentId ? "индивидуальное задание" : "весь курс";
   const sub = `${c.title} · дедлайн ${fmtDT(h.due)} · ${audience}${h.kind === "test" ? ` · тест, ${h.questions.length} ${plural(h.questions.length, "вопрос", "вопроса", "вопросов")}` : ""}`;
@@ -628,14 +656,19 @@ function HwDetailModal({ hwId }) {
       {h.files?.length ? <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}><div className="gmeta">Материалы</div><div className="filelist">{h.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
       <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}>
         <div className="gmeta">Назначение</div>
-        <form className="gradeline" data-form="hw-assign" onSubmit={assignToStudent}>
-          <div className="field"><label htmlFor="hd-assign">Ученик курса</label>
-            <select id="hd-assign" name="studentId" defaultValue="">
-              <option value="" disabled>Выберите ученика</option>
-              {studs.map((s) => <option value={s.id} key={s.id}>{s.name}{targets.some((t) => t.id === s.id) ? " · назначено" : ""}</option>)}
-            </select>
+        <form data-form="hw-assign" onSubmit={saveRecips}>
+          <div className="field" style={{ marginBottom: 8 }}><label>Получатели — отметьте учеников курса</label>
+            {studs.length ? (
+              <div className="wdpick">{studs.map((s) => (
+                <label className={"wdrow" + (recips.has(s.id) ? " on" : "")} key={s.id}>
+                  <input type="checkbox" checked={recips.has(s.id)} onChange={(e) => toggleRecip(s.id, e.target.checked)} />
+                  <span>{s.name}</span>
+                </label>
+              ))}</div>
+            ) : <div className="hint">В курсе пока нет учеников.</div>}
           </div>
-          <button className="btn btn-ghost btn-sm" type="submit" data-action="hw-assign" style={{ marginBottom: 1 }}><Ic name="plus" /> Назначить ученику</button>
+          <button className="btn btn-ghost btn-sm" type="submit" data-action="hw-assign"><Ic name="check" /> Сохранить набор</button>
+          <div className="hint" style={{ marginTop: 6 }}>Набор заменяется целиком; новые получатели получат уведомление. Сохранение сбрасывает привязку к уроку.</div>
         </form>
         <form className="gradeline" data-form="hw-lesson" onSubmit={bindLesson} style={{ marginTop: 10 }}>
           <div className="field"><label htmlFor="hd-lesson">Урок курса</label>
@@ -650,7 +683,7 @@ function HwDetailModal({ hwId }) {
         {lesson ? <div className="gmeta" style={{ marginTop: 8, marginBottom: 0 }}>Текущий урок: {fmtDT(lessonDT(lesson))}{lesson.topic ? ` · ${lesson.topic}` : ""} — при старте урока ДЗ получат все его ученики.</div> : null}
       </div>
       {targets.length ? body
-        : h.studentId === "none" ? <Empty icon="hw" t="ДЗ никому не назначено" d="Это черновик. Назначьте ученика выше или привяжите ДЗ к уроку — ученики получат его при старте урока." />
+        : h.studentId === "none" ? <Empty icon="hw" t="ДЗ никому не назначено" d="Это черновик. Отметьте получателей выше или привяжите ДЗ к уроку — ученики получат его при старте урока." />
         : <Empty icon="users" t="В курсе нет учеников" d="Задание увидят все, кто подключится к курсу." />}
       <div className="subcard" style={{ background: "rgba(0,0,0,.3)" }}>
         <button type="button" className="btn btn-danger btn-sm" data-action="hw-delete" data-id={h.id} onClick={() => hwDelete(h.id)}><Ic name="trash" /> Удалить ДЗ</button>
@@ -799,7 +832,16 @@ function PaidModal({ studentId }) {
 function ProfileModal() {
   const u = me();
   const [pwOpen, setPwOpen] = useState(false);
+  const [prompt, setPrompt] = useState(u?.hwPrompt || HW_PROMPT);
   if (!u) return null;
+  async function savePrompt(reset) {
+    try {
+      const r = await api("/api/hw-prompt", { prompt: reset ? "" : prompt });
+      setPrompt(r.hwPrompt || HW_PROMPT);
+      await refresh();
+      toast(reset ? "Промт сброшен к стандартному" : "Промт сохранён");
+    } catch (err) { toast(err.message, true); }
+  }
   async function onSubmit(e) {
     e.preventDefault();
     const f = e.currentTarget;
@@ -836,10 +878,23 @@ function ProfileModal() {
         </div>
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit" data-action="save-profile"><Ic name="check" /> Сохранить</button></div>
       </form>
-      {u.role === "student" && u.tgBot ? (
+      {u.role === "tutor" ? (
+        <div className="tg-block" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 600 }}>Промт для ИИ — домашние задания</div>
+          <div className="hint" style={{ margin: "6px 0 10px" }}>Текст кнопки «Скопировать промт» в форме выдачи ДЗ. Отдайте его ИИ вместе с заданием и вставьте ответ кнопкой «Вставить задание». Формат JSON проверяется при вставке — сохраните правила формата в тексте.</div>
+          <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={20000} rows={12} style={{ width: "100%", fontFamily: "monospace", fontSize: 12.5, lineHeight: 1.5 }} aria-label="Промт для ИИ" />
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-gold btn-sm" data-action="hw-prompt-save" onClick={() => savePrompt(false)}><Ic name="check" /> Сохранить промт</button>
+            <button type="button" className="btn btn-ghost btn-sm" data-action="hw-prompt-reset" onClick={() => savePrompt(true)}>Сбросить к стандартному</button>
+          </div>
+        </div>
+      ) : null}
+      {u.tgBot ? (
         <div className="tg-block" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
           <div style={{ fontSize: 14.5, fontWeight: 600 }}>Telegram-уведомления</div>
-          <div className="hint" style={{ margin: "6px 0 10px" }}>Откройте бота и отправьте ему код — он привяжется к вам. Режим (родитель / ученик) выбирается кнопками в боте. Родителю приходят уведомления об оплаченных занятиях, ученику — о дедлайнах и несданных ДЗ.</div>
+          <div className="hint" style={{ margin: "6px 0 10px" }}>{u.role === "tutor"
+            ? "Откройте бота и отправьте ему код — он привяжется к вам. Репетитору приходят уведомления о сдачах ДЗ учениками и об остатке оплаченных занятий (3, 1, 0)."
+            : "Откройте бота и отправьте ему код — он привяжется к вам. Режим (родитель / ученик) выбирается кнопками в боте. Родителю приходят уведомления об оплаченных занятиях, ученику — о дедлайнах и несданных ДЗ."}</div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <span className="codepill">{u.tgCode}<button type="button" data-action="copy-tg-code" aria-label="Скопировать код" onClick={() => copyCode(u.tgCode)}><Ic name="copy" /></button></span>
             <a className="btn btn-ghost btn-sm" href={`https://t.me/${u.tgBot}?start=${u.tgCode}`} target="_blank" rel="noreferrer" data-action="open-tg-bot">Открыть бота</a>
@@ -848,7 +903,7 @@ function ProfileModal() {
           {u.tgLinks?.length ? u.tgLinks.map((l) => (
             <div className="row" key={l.id} style={{ marginTop: 8 }}>
               <div className="grow"><div className="t">{l.name}</div>
-                <div className="d">{l.mode === "parent" ? "Родитель" : l.mode === "student" ? "Ученик" : "Режим не выбран"}</div></div>
+                <div className="d">{l.mode === "tutor" ? "Репетитор" : l.mode === "parent" ? "Родитель" : l.mode === "student" ? "Ученик" : "Режим не выбран"}</div></div>
               <div className="actions"><button type="button" className="btn btn-danger btn-sm" data-action="tg-unlink" data-id={l.id} onClick={() => tgUnlink(l.id, l.name)}>Отключить</button></div>
             </div>
           )) : <div className="hint" style={{ marginTop: 10 }}>Привязанных чатов пока нет.</div>}

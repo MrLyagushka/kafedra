@@ -61,7 +61,11 @@ class TestTgApi(ApiTestCase):
         self.assertEqual(len(me["tgCode"]), 6)
         self.assertIsNone(me["tgBot"])  # сервер без токена — бот выключен
         self.assertEqual(me["tgLinks"], [])
-        self.assertNotIn("tgCode", self.me(sc.tutor))
+        # репетитор тоже имеет личный код TG (привязка в режим tutor)
+        tme = self.me(sc.tutor)
+        self.assertEqual(len(tme["tgCode"]), 6)
+        self.assertIsNone(tme["tgBot"])
+        self.assertEqual(tme["tgLinks"], [])
 
     def test_legacy_student_gets_code_lazily(self):
         sc = self._sc()
@@ -71,6 +75,15 @@ class TestTgApi(ApiTestCase):
         me = self.me(sc.student)
         self.assertEqual(len(me["tgCode"]), 6)
         self.assertEqual(self.me(sc.student)["tgCode"], me["tgCode"])  # стабилен
+
+    def test_legacy_tutor_gets_code_lazily(self):
+        sc = self._sc()
+        c = self._db()
+        c.execute("UPDATE users SET tg_code=NULL WHERE id=?", (sc.tutor_id,))
+        c.commit(); c.close()
+        me = self.me(sc.tutor)
+        self.assertEqual(len(me["tgCode"]), 6)
+        self.assertEqual(self.me(sc.tutor)["tgCode"], me["tgCode"])  # стабилен
 
     # ---------- regen ----------
     def test_regen_new_code(self):
@@ -83,15 +96,18 @@ class TestTgApi(ApiTestCase):
 
     def test_regen_rights(self):
         sc = self._sc()
-        self.err("POST", "/api/tg-code-regen", 403, {}, sc.tutor)
+        old = self.me(sc.tutor)["tgCode"]
+        d = self.ok("POST", "/api/tg-code-regen", {}, sc.tutor)
+        self.assertNotEqual(d["tgCode"], old)
+        self.assertEqual(self.me(sc.tutor)["tgCode"], d["tgCode"])
         self.err("POST", "/api/tg-code-regen", 401, {})
 
     # ---------- unlink ----------
-    def _insert_tg_link(self, student_id, chat_id=111):
+    def _insert_tg_link(self, student_id, chat_id=111, mode="parent"):
         lid = uid()
         c = self._db()
         c.execute("INSERT INTO tg_links(id,chat_id,student_id,mode,name,created_at) VALUES(?,?,?,?,?,?)",
-                  (lid, chat_id, student_id, "parent", "Мама", now_ms()))
+                  (lid, chat_id, student_id, mode, "Мама", now_ms()))
         c.commit(); c.close()
         return lid
 
@@ -102,10 +118,20 @@ class TestTgApi(ApiTestCase):
         self.ok("POST", "/api/tg-unlink", {"linkId": lid}, sc.student)
         self.assertEqual(self.me(sc.student)["tgLinks"], [])
 
+    def test_tutor_unlink_own(self):
+        sc = self._sc()
+        lid = self._insert_tg_link(sc.tutor_id, chat_id=222, mode="tutor")
+        links = self.me(sc.tutor)["tgLinks"]
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["mode"], "tutor")
+        self.ok("POST", "/api/tg-unlink", {"linkId": lid}, sc.tutor)
+        self.assertEqual(self.me(sc.tutor)["tgLinks"], [])
+
     def test_unlink_rights_and_404(self):
         sc = self._sc()
         lid = self._insert_tg_link(sc.student_id)
-        self.err("POST", "/api/tg-unlink", 403, {"linkId": lid}, sc.tutor)
+        # чужой чат (ученика) репетитору не виден и не отключается
+        self.err("POST", "/api/tg-unlink", 404, {"linkId": lid}, sc.tutor)
         self.err("POST", "/api/tg-unlink", 404, {"linkId": "nope"}, sc.student)
         other, _ = self.register("student")
         self.err("POST", "/api/tg-unlink", 404, {"linkId": lid}, other)

@@ -39,8 +39,17 @@ def create_homework(ctx):
     if len(questions) > 30:
         raise ApiError("Не больше 30 вопросов")
     sid = b.get("studentId") or None
+    # studentIds — выдача нескольким конкретным ученикам (hw_students, без копий ДЗ)
+    multi = b.get("studentIds")
+    if multi is not None:
+        if not isinstance(multi, list) or not multi:
+            raise ApiError("Выберите хотя бы одного ученика")
+        multi = list(dict.fromkeys(str(s) for s in multi))
+        if any(not enrolled(c, course["id"], s) for s in multi):
+            raise ApiError("Ученик не подключён к курсу")
+        sid = "none"
     # 'none' — черновик «никому»: без проверки enrolled и без уведомлений
-    if sid and sid != "none" and not enrolled(c, course["id"], sid):
+    elif sid and sid != "none" and not enrolled(c, course["id"], sid):
         raise ApiError("Ученик не подключён к курсу")
     hid = uid()
     allow_edit = b.get("allowEdit") if b.get("allowEdit") in ("until_grade", "never", "always") else "until_grade"
@@ -57,8 +66,13 @@ def create_homework(ctx):
             raise ApiError("Не больше 3 файлов на вопрос")
         save_files(c, "question", qid, user["id"], qfiles)
     save_files(c, "hw", hid, user["id"], b.get("files"))
-    targets = [] if sid == "none" else ([sid] if sid else [r["student_id"] for r in c.execute(
-        "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))])
+    if multi:
+        for s in multi:
+            c.execute("INSERT OR IGNORE INTO hw_students(hw_id,student_id) VALUES(?,?)", (hid, s))
+        targets = multi
+    else:
+        targets = [] if sid == "none" else ([sid] if sid else [r["student_id"] for r in c.execute(
+            "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))])
     hw = {"id": hid, "title": title, "due": due, "kind": kind}
     for t in targets:
         notify_hw(c, course, hw, t)
@@ -74,10 +88,37 @@ def _hw_or_404(c, b, user):
 
 
 def reassign_homework(ctx):
-    """Переназначение созданного ДЗ ученику курса (сброс привязки к уроку)."""
+    """Переназначение ДЗ (сброс привязки к уроку).
+
+    studentIds — замена набора получателей целиком (hw_students);
+    уведомления получают только новые ученики. studentId — прежнее
+    назначение одному ученику.
+    """
     c, b = ctx.c, ctx.body
     user = ctx.auth()
     hw, course = _hw_or_404(c, b, user)
+    sids = b.get("studentIds")
+    if sids is not None:
+        if not isinstance(sids, list) or not sids:
+            raise ApiError("Выберите хотя бы одного ученика")
+        sids = list(dict.fromkeys(str(s) for s in sids))
+        if any(not enrolled(c, course["id"], s) for s in sids):
+            raise ApiError("Ученик не подключён к курсу")
+        old = {r["student_id"] for r in c.execute(
+            "SELECT student_id FROM hw_students WHERE hw_id=?", (hw["id"],))}
+        if hw["student_id"] is None:
+            old |= {r["student_id"] for r in c.execute(
+                "SELECT student_id FROM enrollments WHERE course_id=?", (course["id"],))}
+        elif hw["student_id"] != "none":
+            old.add(hw["student_id"])
+        c.execute("UPDATE homeworks SET student_id='none', lesson_id=NULL, lesson_issued=0 WHERE id=?",
+                  (hw["id"],))
+        c.execute("DELETE FROM hw_students WHERE hw_id=?", (hw["id"],))
+        for s in sids:
+            c.execute("INSERT INTO hw_students(hw_id,student_id) VALUES(?,?)", (hw["id"], s))
+            if s not in old:
+                notify_hw(c, course, hw, s)
+        return {"ok": True}
     sid = b.get("studentId")
     if not sid or not enrolled(c, course["id"], sid):
         raise ApiError("Ученик не подключён к курсу")
@@ -150,3 +191,19 @@ def update_homework_desc(ctx):
         raise ApiError("Описание длиннее 2000 символов")
     c.execute("UPDATE homeworks SET descr=? WHERE id=?", (desc, hw["id"]))
     return {"ok": True}
+
+
+def set_hw_prompt(ctx):
+    """Свой промт ДЗ репетитора для кнопки «Скопировать промт».
+
+    Пустая строка — сброс к стандартному (хранится NULL).
+    """
+    c, b = ctx.c, ctx.body
+    user = ctx.auth()
+    if user["role"] != "tutor":
+        raise ApiError("Промт ДЗ настраивает только репетитор", 403)
+    prompt = str(b.get("prompt") or "").strip()
+    if len(prompt) > 20000:
+        raise ApiError("Промт длиннее 20000 символов")
+    c.execute("UPDATE users SET hw_prompt=? WHERE id=?", (prompt or None, user["id"]))
+    return {"ok": True, "hwPrompt": prompt or None}
