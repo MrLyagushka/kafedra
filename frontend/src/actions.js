@@ -177,9 +177,13 @@ export function calSlot(date, time) {
   const u = me();
   if (u?.role !== "tutor") return;
   const courses = myCourses(u);
-  const c = courseById(state.calCourse !== "all" ? state.calCourse : courses[0]?.id);
-  if (!c) { toast("Сначала создайте курс", true); return; }
-  openLessonModal(c, state.calStudent !== "all" ? state.calStudent : null, date, time);
+  if (!courses.length) { toast("Сначала создайте курс", true); return; }
+  const preset = state.calStudent !== "all" ? state.calStudent : null;
+  const c = state.calCourse !== "all" ? courseById(state.calCourse) : null;
+  if (c) { openLessonModal(c, preset, date, time); return; }
+  /* «Все курсы»: форма показывает учеников всех курсов, курс определяется выбором */
+  if (!courses.some((x) => enrolled(x.id).length)) { toast("Сначала подключите учеников к курсу", true); return; }
+  openModal("lesson", { courseId: null, presetStudent: preset, date, time });
 }
 
 export async function downloadFile(id, name) {

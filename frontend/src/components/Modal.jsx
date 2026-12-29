@@ -3,7 +3,7 @@ import { Ic } from "../icons.jsx";
 import {
   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
   courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates, linkFor,
-  lessonStudentIds, lessonStudents, courseLessons, assignHomework, linkHomeworkLesson,
+  lessonStudentIds, lessonStudents, courseLessons, myCourses, assignHomework, linkHomeworkLesson,
 } from "../store.js";
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
@@ -71,11 +71,24 @@ function CourseDeleteModal({ courseId }) {
 
 /* ---------- LESSON (new) ---------- */
 function LessonModal({ courseId, presetStudent, date, time }) {
-  const studs = enrolled(courseId);
+  /* courseId = null — из календаря при «Все курсы»: ученики сгруппированы по курсам */
+  const groups = (courseId ? [courseById(courseId)] : myCourses(me()))
+    .filter(Boolean)
+    .map((c) => ({ c, studs: enrolled(c.id) }))
+    .filter((g) => g.studs.length);
+  const key = (cid, sid) => `${cid}:${sid}`;
   const startWd = ((date ? new Date(date + "T00:00:00") : addDays(1)).getDay() + 6) % 7;
   const [repeat, setRepeat] = useState(false);
   const [wd, setWd] = useState(() => WD_FULL.map((_, i) => ({ on: i === startWd, time: time || "17:00" })));
-  const [sel, setSel] = useState(() => new Set(presetStudent ? [presetStudent] : studs[0] ? [studs[0].id] : []));
+  const [sel, setSel] = useState(() => {
+    if (presetStudent) {
+      const own = groups.filter((g) => g.studs.some((s) => s.id === presetStudent));
+      return new Set(own.length === 1 ? [key(own[0].c.id, presetStudent)] : []);
+    }
+    return new Set(groups.length === 1 ? [key(groups[0].c.id, groups[0].studs[0].id)] : []);
+  });
+  /* занятие принадлежит одному курсу: первая галочка блокирует остальные курсы */
+  const picked = groups.find((g) => g.studs.some((s) => sel.has(key(g.c.id, s.id))));
   const timeRef = useRef(null);
   const filesRef = useRef(null);
   const toggleStudent = (id, on) => setSel((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
@@ -84,7 +97,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
     e.preventDefault();
     const f = e.currentTarget;
     const get = (k) => String(new FormData(f).get(k) || "").trim();
-    const studentIds = studs.filter((s) => sel.has(s.id)).map((s) => s.id);
+    const studentIds = picked ? picked.studs.filter((s) => sel.has(key(picked.c.id, s.id))).map((s) => s.id) : [];
     if (!studentIds.length) { toast("Выберите хотя бы одного ученика", true); return; }
     try {
       const files = await readFiles(filesRef.current);
@@ -95,7 +108,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
         if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
         series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
       }
-      const j = await api("/api/lessons", { courseId: get("courseId"), studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
+      const j = await api("/api/lessons", { courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
       closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
     } catch (err) { toast(err.message, true); }
   }
@@ -104,14 +117,22 @@ function LessonModal({ courseId, presetStudent, date, time }) {
     <>
       <ModalHead title="Назначить занятие" sub="Дата и время — любые, для одного или нескольких учеников." />
       <form data-form="lesson" onSubmit={onSubmit}>
-        <input type="hidden" name="courseId" value={courseId} />
         <div className="field"><label>Ученики — отметьте хотя бы одного</label>
-          <div className="wdpick">{studs.map((s) => (
-            <label className={"wdrow" + (sel.has(s.id) ? " on" : "")} key={s.id}>
-              <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => toggleStudent(s.id, e.target.checked)} />
-              <span>{s.name}</span>
-            </label>
-          ))}</div>
+          {groups.map(({ c, studs }) => {
+            const off = !!picked && picked.c.id !== c.id;
+            return (
+              <div key={c.id} data-course={c.id}>
+                {!courseId ? <div className="hint" style={{ margin: "8px 0 4px" }}>{c.title}</div> : null}
+                <div className="wdpick">{studs.map((s) => (
+                  <label className={"wdrow" + (sel.has(key(c.id, s.id)) ? " on" : "") + (off ? " off" : "")} key={s.id}>
+                    <input type="checkbox" disabled={off} checked={sel.has(key(c.id, s.id))} onChange={(e) => toggleStudent(key(c.id, s.id), e.target.checked)} />
+                    <span>{s.name}</span>
+                  </label>
+                ))}</div>
+              </div>
+            );
+          })}
+          {!courseId && groups.length > 1 ? <div className="hint">Занятие относится к одному курсу. Чтобы выбрать другой курс, снимите все галочки.</div> : null}
         </div>
         <div className="frow">
           <div className="field"><label htmlFor="l-date">Дата</label><input id="l-date" name="date" type="date" required min={dstr(new Date())} defaultValue={date || dstr(addDays(1))} /></div>
