@@ -1,0 +1,127 @@
+From 5869208a669d202531c7d43c7a8d85382b861d38 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 16:32:08 +0000
+Subject: [PATCH 3/6] =?UTF-8?q?feat:=20=D0=BF=D1=83=D0=BD=D0=BA=D1=82=20?=
+ =?UTF-8?q?=C2=AB=D0=A3=D0=B2=D0=B5=D0=B4=D0=BE=D0=BC=D0=BB=D0=B5=D0=BD?=
+ =?UTF-8?q?=D0=B8=D1=8F=C2=BB=20=D0=B2=20=D0=B1=D1=83=D1=80=D0=B3=D0=B5?=
+ =?UTF-8?q?=D1=80-=D0=BC=D0=B5=D0=BD=D1=8E=20=D1=81=20=D0=BF=D0=BE=D0=B4?=
+ =?UTF-8?q?=D0=BA=D0=BB=D1=8E=D1=87=D0=B5=D0=BD=D0=B8=D0=B5=D0=BC=20Telegr?=
+ =?UTF-8?q?am-=D0=B1=D0=BE=D1=82=D0=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ frontend/src/actions.js            |  1 +
+ frontend/src/components/Modal.jsx  | 46 +++++++++++++++++++++++++++++-
+ frontend/src/components/Topbar.jsx |  4 +--
+ 3 files changed, 48 insertions(+), 3 deletions(-)
+
+diff --git a/frontend/src/actions.js b/frontend/src/actions.js
+index b06269f..a11dcec 100644
+--- a/frontend/src/actions.js
++++ b/frontend/src/actions.js
+@@ -38,6 +38,7 @@ export function openCourse(id) {
+ export const setTab = (t) => { state.tab = t; emit(); };
+ export const toggleBell = () => { state.bellOpen = !state.bellOpen; state.menuOpen = false; emit(); };
+ export const toggleMenu = () => { state.menuOpen = !state.menuOpen; state.bellOpen = false; emit(); };
++export const openNotifSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("notif-settings"); };
+ export const openSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("profile"); };
+ 
+ export async function readAll() {
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index 794a16e..622a60f 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -8,7 +8,7 @@ import {
+ import {
+   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
+ } from "../utils.js";
+-import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink } from "../actions.js";
++import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink, enableNotifs } from "../actions.js";
+ import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
+ import { HistoryBlock } from "./Course.jsx";
+ 
+@@ -936,6 +936,49 @@ function ProfileModal() {
+   );
+ }
+ 
++/* ---------- подключение бота (общий блок) ---------- */
++function TgBlock({ u }) {
++  return (
++    <div className="tg-block" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
++      <div style={{ fontSize: 14.5, fontWeight: 600 }}>Telegram-уведомления</div>
++      <div className="hint" style={{ margin: "6px 0 10px" }}>{u.role === "tutor"
++        ? "Откройте бота и отправьте ему код — он привяжется к вам. Репетитору приходят уведомления о сдачах ДЗ учениками и об остатке оплаченных занятий (3, 1, 0)."
++        : "Откройте бота и отправьте ему код — он привяжется к вам. Режим (родитель / ученик) выбирается кнопками в боте. Родителю приходят уведомления об оплаченных занятиях, ученику — о дедлайнах и несданных ДЗ."}</div>
++      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
++        <span className="codepill">{u.tgCode}<button type="button" data-action="copy-tg-code" aria-label="Скопировать код" onClick={() => copyCode(u.tgCode)}><Ic name="copy" /></button></span>
++        <a className="btn btn-ghost btn-sm" href={`https://t.me/${u.tgBot}?start=${u.tgCode}`} target="_blank" rel="noreferrer" data-action="open-tg-bot">Открыть бота</a>
++        <button type="button" className="btn btn-ghost btn-sm" data-action="tg-regen" onClick={tgRegenCode}>Обновить код</button>
++      </div>
++      {u.tgLinks?.length ? u.tgLinks.map((l) => (
++        <div className="row" key={l.id} style={{ marginTop: 8 }}>
++          <div className="grow"><div className="t">{l.name}</div>
++            <div className="d">{l.mode === "tutor" ? "Репетитор" : l.mode === "parent" ? "Родитель" : l.mode === "student" ? "Ученик" : "Режим не выбран"}</div></div>
++          <div className="actions"><button type="button" className="btn btn-danger btn-sm" data-action="tg-unlink" data-id={l.id} onClick={() => tgUnlink(l.id, l.name)}>Отключить</button></div>
++        </div>
++      )) : <div className="hint" style={{ marginTop: 10 }}>Привязанных чатов пока нет.</div>}
++    </div>
++  );
++}
++
++/* ---------- уведомления: браузер и Telegram ---------- */
++function NotifModal() {
++  const u = me();
++  if (!u) return null;
++  const perm = "Notification" in window ? Notification.permission : null;
++  return (
++    <>
++      <ModalHead title="Уведомления" sub="Уведомления в браузере и в Telegram." />
++      <div style={{ fontSize: 14.5, fontWeight: 600 }}>В браузере</div>
++      <div className="hint" style={{ margin: "6px 0 10px" }}>{perm === "granted" ? "Включены — приходят, пока вкладка открыта."
++        : perm === "denied" ? "Запрещены в настройках браузера — разрешите их для этого сайта."
++        : perm === "default" ? "Выключены."
++        : "Этот браузер не поддерживает уведомления."}</div>
++      {perm === "default" ? <button type="button" className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
++      {u.tgBot ? <TgBlock u={u} /> : null}
++    </>
++  );
++}
++
+ /* ---------- root ---------- */
+ function renderModal() {
+   switch (modal.kind) {
+@@ -952,6 +995,7 @@ function renderModal() {
+     case "paid": return <PaidModal studentId={modal.studentId} />;
+     case "add-student": return <AddStudentModal courseId={modal.courseId} />;
+     case "profile": return <ProfileModal />;
++    case "notif-settings": return <NotifModal />;
+     default: return null;
+   }
+ }
+diff --git a/frontend/src/components/Topbar.jsx b/frontend/src/components/Topbar.jsx
+index ebdad09..d4d968e 100644
+--- a/frontend/src/components/Topbar.jsx
++++ b/frontend/src/components/Topbar.jsx
+@@ -2,7 +2,7 @@ import React from "react";
+ import { Ic } from "../icons.jsx";
+ import { db, state, useStore } from "../store.js";
+ import { relTime, initials } from "../utils.js";
+-import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, logout } from "../actions.js";
++import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, openNotifSettings, logout } from "../actions.js";
+ 
+ function Bell({ u }) {
+   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
+@@ -48,7 +48,7 @@ export default function Topbar({ u }) {
+             <button className={"btn " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
+             {u.role === "tutor" ? <button className={"btn " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
+             <button className={"btn " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
+-            {canNotify ? <button className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
++            <button className="btn btn-ghost btn-sm" data-action="notif-settings" onClick={openNotifSettings}><Ic name="bell" /> Уведомления</button>
+             <button className="btn btn-ghost btn-sm" data-action="settings" onClick={openSettings}><Ic name="settings" /> Настройки</button>
+             <button className="btn btn-ghost btn-sm" data-action="logout" onClick={logout}><Ic name="logout" /> Выйти</button>
+           </div>
+-- 
+2.43.0
+

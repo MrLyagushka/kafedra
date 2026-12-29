@@ -1,0 +1,217 @@
+From fd231aba1bda00353d629bea05b065074cdf2d32 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 22:41:09 +0000
+Subject: [PATCH 6/6] =?UTF-8?q?feat:=20=C2=AB=D0=A2=D0=B8=D1=85=D0=BE?=
+ =?UTF-8?q?=D0=B5=20=D1=81=D0=BE=D0=B7=D0=B4=D0=B0=D0=BD=D0=B8=D0=B5/?=
+ =?UTF-8?q?=D0=B8=D0=B7=D0=BC=D0=B5=D0=BD=D0=B5=D0=BD=D0=B8=D0=B5=C2=BB=20?=
+ =?UTF-8?q?=D0=B7=D0=B0=D0=BD=D1=8F=D1=82=D0=B8=D1=8F=20=E2=80=94=20=D0=B1?=
+ =?UTF-8?q?=D0=B5=D0=B7=20=D1=83=D0=B2=D0=B5=D0=B4=D0=BE=D0=BC=D0=BB=D0=B5?=
+ =?UTF-8?q?=D0=BD=D0=B8=D0=B9=20=D1=83=D1=87=D0=B5=D0=BD=D0=B8=D0=BA=D0=B0?=
+ =?UTF-8?q?=D0=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ frontend/src/actions.js           |  8 ++++----
+ frontend/src/components/Modal.jsx | 33 ++++++++++++++++++++++---------
+ kafedra/handlers/lessons.py       |  9 +++++----
+ tests/test_api.py                 | 12 +++++++++++
+ 4 files changed, 45 insertions(+), 17 deletions(-)
+
+diff --git a/frontend/src/actions.js b/frontend/src/actions.js
+index fe3989d..8ecbcf0 100644
+--- a/frontend/src/actions.js
++++ b/frontend/src/actions.js
+@@ -121,14 +121,14 @@ export async function tgUnlink(linkId, name) {
+   catch (err) { toast(err.message, true); }
+ }
+ 
+-export async function delLesson(id) {
+-  try { await api("/api/lessons/" + id, null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
++export async function delLesson(id, silent) {
++  try { await api("/api/lessons/" + id + (silent ? "?silent=1" : ""), null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
+   catch (err) { toast(err.message, true); }
+ }
+ 
+-export async function setLessonStatus(id, status) {
++export async function setLessonStatus(id, status, silent) {
+   try {
+-    await api("/api/lessons/status", { id, status: status || null });
++    await api("/api/lessons/status", { id, status: status || null, silent: !!silent });
+     await refresh();
+     toast(status === "cancelled" ? "Занятие отмечено: отменено"
+       : status === "rescheduled" ? "Занятие отмечено: перенесено" : "Отметка снята");
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index c922b3f..cddf5ca 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -71,6 +71,7 @@ function CourseDeleteModal({ courseId }) {
+ 
+ /* ---------- LESSON (new) ---------- */
+ function LessonModal({ courseId, presetStudent, date, time }) {
++  const [silent, setSilent] = useState(false);
+   /* courseId = null — из календаря при «Все курсы»: ученики сгруппированы по курсам */
+   const groups = (courseId ? [courseById(courseId)] : myCourses(me()))
+     .filter(Boolean)
+@@ -108,7 +109,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+         if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
+         series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
+       }
+-      const j = await api("/api/lessons", { courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
++      const j = await api("/api/lessons", { silent, courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
+       closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
+     } catch (err) { toast(err.message, true); }
+   }
+@@ -165,6 +166,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+           <div className="hint">Темы циклически чередуются из списка по всем занятиям серии.</div>
+         </div>
+         <div className="field"><label>Конспект (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="l-files" type="file" multiple ref={filesRef} /></div><div className="hint">Материалы занятия — увидят все отмеченные ученики.</div></div>
++        <SilentCheck checked={silent} onChange={setSilent} label="Тихое создание — не уведомлять о назначении" />
+         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="cal" /> Назначить</button></div>
+       </form>
+     </>
+@@ -174,14 +176,23 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+ /* ---------- отметки занятия: «Отменено» / «Перенесено» ---------- */
+ export const lessonStatusLabel = (st) => st === "cancelled" ? "Отменено" : st === "rescheduled" ? "Перенесено" : null;
+ 
+-function LessonStatusControls({ l }) {
++function SilentCheck({ checked, onChange, label }) {
++  return (
++    <label className={"wdrow" + (checked ? " on" : "")} style={{ marginTop: 10 }}>
++      <input type="checkbox" data-action="silent" checked={checked} onChange={(e) => onChange(e.target.checked)} />
++      <span>{label}</span>
++    </label>
++  );
++}
++
++function LessonStatusControls({ l, silent }) {
+   return (
+     <div className="field lesson-status-field">
+       <span className="hint">Отметка о занятии — видна ученику в расписании и календаре</span>
+       <div className="lesson-status-btns">
+-        <button type="button" className={"btn btn-sm " + (l.status === "cancelled" ? "btn-danger" : "btn-ghost")} data-action="lesson-status" data-status="cancelled" data-id={l.id} onClick={() => setLessonStatus(l.id, "cancelled")}>Отменено</button>
+-        <button type="button" className={"btn btn-sm " + (l.status === "rescheduled" ? "btn-blue" : "btn-ghost")} data-action="lesson-status" data-status="rescheduled" data-id={l.id} onClick={() => setLessonStatus(l.id, "rescheduled")}>Перенесено</button>
+-        {l.status ? <button type="button" className="btn btn-ghost btn-sm" data-action="lesson-status" data-status="" data-id={l.id} onClick={() => setLessonStatus(l.id, null)}>Снять отметку</button> : null}
++        <button type="button" className={"btn btn-sm " + (l.status === "cancelled" ? "btn-danger" : "btn-ghost")} data-action="lesson-status" data-status="cancelled" data-id={l.id} onClick={() => setLessonStatus(l.id, "cancelled", silent)}>Отменено</button>
++        <button type="button" className={"btn btn-sm " + (l.status === "rescheduled" ? "btn-blue" : "btn-ghost")} data-action="lesson-status" data-status="rescheduled" data-id={l.id} onClick={() => setLessonStatus(l.id, "rescheduled", silent)}>Перенесено</button>
++        {l.status ? <button type="button" className="btn btn-ghost btn-sm" data-action="lesson-status" data-status="" data-id={l.id} onClick={() => setLessonStatus(l.id, null, silent)}>Снять отметку</button> : null}
+       </div>
+     </div>
+   );
+@@ -189,6 +200,7 @@ function LessonStatusControls({ l }) {
+ 
+ /* ---------- LESSON view ---------- */
+ function LessonViewModal({ lessonId }) {
++  const [silent, setSilent] = useState(false);
+   const l = db.lessons.find((x) => x.id === lessonId);
+   if (!l) return null;
+   const c = courseById(l.courseId), studs = lessonStudents(l);
+@@ -205,10 +217,11 @@ function LessonViewModal({ lessonId }) {
+           {chain.length ? <span className="status st-wait">серия: {l.seriesIdx + 1} из {chain.length}</span> : null}</div>
+         <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · {studs.length > 1 ? "ученики" : "ученик"}: {studs.map((s) => s.name).join(", ") || "—"}</div>
+       </div>
+-      {isTutor ? <LessonStatusControls l={l} /> : null}
++      {isTutor ? <LessonStatusControls l={l} silent={silent} /> : null}
++      {isTutor ? <SilentCheck checked={silent} onChange={setSilent} label="Тихое изменение — не уведомлять об отметке и отмене" /> : null}
+       <div className="modal-actions">
+         {isTutor ? <button className="btn btn-ghost" data-action="edit-lesson" data-id={l.id} onClick={() => editLesson(l.id)}><Ic name="cal" /> Изменить</button> : null}
+-        {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id)}><Ic name="trash" /> Отменить занятие</button> : null}
++        {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id, silent)}><Ic name="trash" /> Отменить занятие</button> : null}
+         <button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button>
+       </div>
+     </>
+@@ -217,6 +230,7 @@ function LessonViewModal({ lessonId }) {
+ 
+ /* ---------- LESSON edit ---------- */
+ function LessonEditModal({ lessonId }) {
++  const [silent, setSilent] = useState(false);
+   const l = db.lessons.find((x) => x.id === lessonId);
+   const studs = enrolled(l?.courseId);
+   const [sel, setSel] = useState(() => new Set(lessonStudentIds(l || {}).filter((id) => studs.some((s) => s.id === id))));
+@@ -236,7 +250,7 @@ function LessonEditModal({ lessonId }) {
+     try {
+       const files = await readFiles(filesRef.current);
+       if (files.length > 5) { toast("Не больше 5 файлов конспекта", true); return; }
+-      const j = await api("/api/lessons/edit", { id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one", studentIds, files });
++      const j = await api("/api/lessons/edit", { silent, id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one", studentIds, files });
+       closeModal(); await refresh(); toast(j.count > 1 ? `Изменено занятий в цепочке: ${j.count}` : "Занятие изменено");
+     } catch (err) { toast(err.message, true); }
+   }
+@@ -269,7 +283,8 @@ function LessonEditModal({ lessonId }) {
+         ) : null}
+         {l.files?.length ? <div className="field"><label>Прикреплённый конспект</label><div className="filelist">{l.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
+         <div className="field"><label>Добавить файлы конспекта (до 5, 10 МБ каждый)</label><div className="fielddrop"><input id="le-files" type="file" multiple ref={filesRef} /></div><div className="hint">Новые файлы добавятся к уже прикреплённым.</div></div>
+-        <LessonStatusControls l={l} />
++        <LessonStatusControls l={l} silent={silent} />
++        <SilentCheck checked={silent} onChange={setSilent} label="Тихое изменение — не уведомлять об изменениях" />
+         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="check" /> Сохранить</button></div>
+       </form>
+     </>
+diff --git a/kafedra/handlers/lessons.py b/kafedra/handlers/lessons.py
+index 52090c6..979cbba 100644
+--- a/kafedra/handlers/lessons.py
++++ b/kafedra/handlers/lessons.py
+@@ -97,7 +97,7 @@ def create_lessons(ctx):
+     if not made:
+         raise ApiError("Серия не содержит занятий — проверьте дни недели и дату окончания")
+     link = {"courseId": course["id"], "tab": "schedule"}
+-    for sid in sids:
++    for sid in ([] if b.get("silent") is True else sids):
+         if len(made) == 1:
+             notify(c, sid, f"Назначено занятие по курсу «{course['title']}»: «{made[0][3]}» — {fmt_dt(made[0][1], made[0][2])}.", "lesson", link)
+         else:
+@@ -136,7 +136,7 @@ def edit_lesson(ctx):
+         save_files(c, "lesson", r["id"], user["id"], b.get("files"))
+     link = {"courseId": course["id"], "tab": "schedule"}
+     audience = sids if sids is not None else _participants(c, l["id"])
+-    for sid in audience:
++    for sid in ([] if b.get("silent") is True else audience):
+         if len(targets) == 1:
+             notify(c, sid, f"Занятие по курсу «{course['title']}» перенесено: «{topic}» — {fmt_dt(date, tm)}.", "lesson", link)
+         else:
+@@ -161,7 +161,7 @@ def set_status(ctx):
+         c.execute("UPDATE lessons SET scheduled_at=? WHERE id=?", (now_ms(), l["id"]))
+     link = {"courseId": course["id"], "tab": "schedule"}
+     label = {"cancelled": "отменено", "rescheduled": "перенесено"}.get(status)
+-    for sid in _participants(c, l["id"]):
++    for sid in ([] if b.get("silent") is True else _participants(c, l["id"])):
+         if label:
+             notify(c, sid,
+                    f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отмечено: {label}.",
+@@ -186,7 +186,8 @@ def delete_lesson(ctx):
+     delete_file_rows(c, fids)
+     c.execute("DELETE FROM lesson_students WHERE lesson_id=?", (l["id"],))
+     c.execute("DELETE FROM lessons WHERE id=?", (l["id"],))
+-    for sid in sids:
++    # у DELETE нет тела — флаг «тихо» приходит в query (?silent=1)
++    for sid in ([] if ctx.query.get("silent") == ["1"] else sids):
+         notify(c, sid,
+                f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отменено.",
+                "lesson", {"courseId": course["id"], "tab": "schedule"})
+diff --git a/tests/test_api.py b/tests/test_api.py
+index 03a107f..dceafbc 100644
+--- a/tests/test_api.py
++++ b/tests/test_api.py
+@@ -1336,6 +1336,18 @@ class TestNotifications(ApiTestCase):
+         self.state(sc.student)
+         self.assertEqual(self._reminders(sc.student), [])
+ 
++    def test_silent_create_edit_status_delete(self):
++        sc = self.scenario()
++        before = len(self.notifs(sc.student))
++        day = _future_date(5)
++        lid = self.ok("POST", "/api/lessons", {"courseId": sc.course, "studentId": sc.student_id,
++                      "date": day, "time": "10:00", "topic": "Тсс", "silent": True}, sc.tutor)["id"]
++        self.ok("POST", "/api/lessons/edit", {"id": lid, "date": day, "time": "11:00",
++                "topic": "Тсс", "silent": True}, sc.tutor)
++        self.ok("POST", "/api/lessons/status", {"id": lid, "status": "cancelled", "silent": True}, sc.tutor)
++        self.ok("DELETE", f"/api/lessons/{lid}?silent=1", token=sc.tutor)
++        self.assertEqual(len(self.notifs(sc.student)), before)
++
+     def test_reminder_settings(self):
+         sc = self.scenario()
+         self.assertEqual(self.me(sc.student)["remindHours"], [3, 1])
+-- 
+2.43.0
+

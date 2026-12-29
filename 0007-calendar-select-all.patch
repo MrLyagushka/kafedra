@@ -1,0 +1,80 @@
+From a12323fd87125046d8d245c099bef1a51a79fb62 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 23:05:16 +0000
+Subject: [PATCH] =?UTF-8?q?fix:=20=D0=BF=D1=80=D0=B8=20=C2=AB=D0=92=D1=81?=
+ =?UTF-8?q?=D0=B5=20=D1=83=D1=87=D0=B5=D0=BD=D0=B8=D0=BA=D0=B8=C2=BB=20?=
+ =?UTF-8?q?=D1=84=D0=BE=D1=80=D0=BC=D0=B0=20=D0=B8=D0=B7=20=D0=BA=D0=B0?=
+ =?UTF-8?q?=D0=BB=D0=B5=D0=BD=D0=B4=D0=B0=D1=80=D1=8F=20=D0=BE=D1=82=D0=BC?=
+ =?UTF-8?q?=D0=B5=D1=87=D0=B0=D0=BB=D0=B0=20=D1=82=D0=BE=D0=BB=D1=8C=D0=BA?=
+ =?UTF-8?q?=D0=BE=20=D0=BF=D0=B5=D1=80=D0=B2=D0=BE=D0=B3=D0=BE=20=D1=83?=
+ =?UTF-8?q?=D1=87=D0=B5=D0=BD=D0=B8=D0=BA=D0=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ frontend/src/actions.js           | 10 ++++++++--
+ frontend/src/components/Modal.jsx | 10 ++++++++--
+ 2 files changed, 16 insertions(+), 4 deletions(-)
+
+diff --git a/frontend/src/actions.js b/frontend/src/actions.js
+index 8ecbcf0..d51ce95 100644
+--- a/frontend/src/actions.js
++++ b/frontend/src/actions.js
+@@ -189,10 +189,16 @@ export function calSlot(date, time) {
+   if (!courses.length) { toast("Сначала создайте курс", true); return; }
+   const preset = state.calStudent !== "all" ? state.calStudent : null;
+   const c = state.calCourse !== "all" ? courseById(state.calCourse) : null;
+-  if (c) { openLessonModal(c, preset, date, time); return; }
++  if (c) {
++    if (!enrolled(c.id).length) { toast("Сначала подключите учеников к курсу", true); return; }
++    /* фильтр мог остаться от другого курса — тогда это «Все ученики» */
++    const own = enrolled(c.id).some((s) => s.id === preset) ? preset : null;
++    openModal("lesson", { courseId: c.id, presetStudent: own, selectAll: !own, date, time });
++    return;
++  }
+   /* «Все курсы»: форма показывает учеников всех курсов, курс определяется выбором */
+   if (!courses.some((x) => enrolled(x.id).length)) { toast("Сначала подключите учеников к курсу", true); return; }
+-  openModal("lesson", { courseId: null, presetStudent: preset, date, time });
++  openModal("lesson", { courseId: null, presetStudent: preset, selectAll: !preset, date, time });
+ }
+ 
+ export async function downloadFile(id, name) {
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index cddf5ca..34634c3 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -70,7 +70,7 @@ function CourseDeleteModal({ courseId }) {
+ }
+ 
+ /* ---------- LESSON (new) ---------- */
+-function LessonModal({ courseId, presetStudent, date, time }) {
++function LessonModal({ courseId, presetStudent, date, time, selectAll }) {
+   const [silent, setSilent] = useState(false);
+   /* courseId = null — из календаря при «Все курсы»: ученики сгруппированы по курсам */
+   const groups = (courseId ? [courseById(courseId)] : myCourses(me()))
+@@ -82,6 +82,12 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+   const [repeat, setRepeat] = useState(false);
+   const [wd, setWd] = useState(() => WD_FULL.map((_, i) => ({ on: i === startWd, time: time || "17:00" })));
+   const [sel, setSel] = useState(() => {
++    /* «Все ученики» в календаре: отмечаем всех курса, где есть каждый из них */
++    if (selectAll) {
++      const everyone = new Set(groups.flatMap((g) => g.studs.map((s) => s.id)));
++      const g = groups.find((x) => x.studs.length === everyone.size);
++      return new Set(g ? g.studs.map((s) => key(g.c.id, s.id)) : []);
++    }
+     if (presetStudent) {
+       const own = groups.filter((g) => g.studs.some((s) => s.id === presetStudent));
+       return new Set(own.length === 1 ? [key(own[0].c.id, presetStudent)] : []);
+@@ -994,7 +1000,7 @@ function renderModal() {
+     case "feature": return <FeatureModal fkey={modal.key} />;
+     case "course": return <CourseModal courseId={modal.courseId} />;
+     case "course-delete": return <CourseDeleteModal courseId={modal.courseId} />;
+-    case "lesson": return <LessonModal courseId={modal.courseId} presetStudent={modal.presetStudent} date={modal.date} time={modal.time} />;
++    case "lesson": return <LessonModal courseId={modal.courseId} presetStudent={modal.presetStudent} selectAll={modal.selectAll} date={modal.date} time={modal.time} />;
+     case "lesson-view": return <LessonViewModal lessonId={modal.lessonId} />;
+     case "lesson-edit": return <LessonEditModal lessonId={modal.lessonId} />;
+     case "lesson-files": return <LessonFilesModal lessonId={modal.lessonId} />;
+-- 
+2.43.0
+

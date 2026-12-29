@@ -1,0 +1,144 @@
+From 51909fb7c3bb7b6bb57c0cc7a87a813a50817e81 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 16:31:56 +0000
+Subject: [PATCH 2/6] =?UTF-8?q?fix:=20=C2=AB=D0=9D=D0=B0=D0=B7=D0=BD=D0=B0?=
+ =?UTF-8?q?=D1=87=D0=B8=D1=82=D1=8C=20=D0=B7=D0=B0=D0=BD=D1=8F=D1=82=D0=B8?=
+ =?UTF-8?q?=D0=B5=C2=BB=20=D0=B8=D0=B7=20=D0=BA=D0=B0=D0=BB=D0=B5=D0=BD?=
+ =?UTF-8?q?=D0=B4=D0=B0=D1=80=D1=8F=20=D0=BF=D0=BE=D0=BA=D0=B0=D0=B7=D1=8B?=
+ =?UTF-8?q?=D0=B2=D0=B0=D0=BB=20=D1=83=D1=87=D0=B5=D0=BD=D0=B8=D0=BA=D0=BE?=
+ =?UTF-8?q?=D0=B2=20=D1=82=D0=BE=D0=BB=D1=8C=D0=BA=D0=BE=20=D0=BF=D0=B5?=
+ =?UTF-8?q?=D1=80=D0=B2=D0=BE=D0=B3=D0=BE=20=D0=BA=D1=83=D1=80=D1=81=D0=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ frontend/src/actions.js           | 10 ++++---
+ frontend/src/components/Modal.jsx | 45 ++++++++++++++++++++++---------
+ frontend/src/styles.css           |  1 +
+ 3 files changed, 41 insertions(+), 15 deletions(-)
+
+diff --git a/frontend/src/actions.js b/frontend/src/actions.js
+index f67eb21..b06269f 100644
+--- a/frontend/src/actions.js
++++ b/frontend/src/actions.js
+@@ -177,9 +177,13 @@ export function calSlot(date, time) {
+   const u = me();
+   if (u?.role !== "tutor") return;
+   const courses = myCourses(u);
+-  const c = courseById(state.calCourse !== "all" ? state.calCourse : courses[0]?.id);
+-  if (!c) { toast("Сначала создайте курс", true); return; }
+-  openLessonModal(c, state.calStudent !== "all" ? state.calStudent : null, date, time);
++  if (!courses.length) { toast("Сначала создайте курс", true); return; }
++  const preset = state.calStudent !== "all" ? state.calStudent : null;
++  const c = state.calCourse !== "all" ? courseById(state.calCourse) : null;
++  if (c) { openLessonModal(c, preset, date, time); return; }
++  /* «Все курсы»: форма показывает учеников всех курсов, курс определяется выбором */
++  if (!courses.some((x) => enrolled(x.id).length)) { toast("Сначала подключите учеников к курсу", true); return; }
++  openModal("lesson", { courseId: null, presetStudent: preset, date, time });
+ }
+ 
+ export async function downloadFile(id, name) {
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index 7b8625c..794a16e 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -3,7 +3,7 @@ import { Ic } from "../icons.jsx";
+ import {
+   db, state, modal, modalWide, useStore, me, api, refresh, emit, toast, closeModal,
+   courseById, userById, enrolled, subFor, hwTargets, lessonChain, versionsOf, addCandidates, linkFor,
+-  lessonStudentIds, lessonStudents, courseLessons, assignHomework, linkHomeworkLesson,
++  lessonStudentIds, lessonStudents, courseLessons, myCourses, assignHomework, linkHomeworkLesson,
+ } from "../store.js";
+ import {
+   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
+@@ -71,11 +71,24 @@ function CourseDeleteModal({ courseId }) {
+ 
+ /* ---------- LESSON (new) ---------- */
+ function LessonModal({ courseId, presetStudent, date, time }) {
+-  const studs = enrolled(courseId);
++  /* courseId = null — из календаря при «Все курсы»: ученики сгруппированы по курсам */
++  const groups = (courseId ? [courseById(courseId)] : myCourses(me()))
++    .filter(Boolean)
++    .map((c) => ({ c, studs: enrolled(c.id) }))
++    .filter((g) => g.studs.length);
++  const key = (cid, sid) => `${cid}:${sid}`;
+   const startWd = ((date ? new Date(date + "T00:00:00") : addDays(1)).getDay() + 6) % 7;
+   const [repeat, setRepeat] = useState(false);
+   const [wd, setWd] = useState(() => WD_FULL.map((_, i) => ({ on: i === startWd, time: time || "17:00" })));
+-  const [sel, setSel] = useState(() => new Set(presetStudent ? [presetStudent] : studs[0] ? [studs[0].id] : []));
++  const [sel, setSel] = useState(() => {
++    if (presetStudent) {
++      const own = groups.filter((g) => g.studs.some((s) => s.id === presetStudent));
++      return new Set(own.length === 1 ? [key(own[0].c.id, presetStudent)] : []);
++    }
++    return new Set(groups.length === 1 ? [key(groups[0].c.id, groups[0].studs[0].id)] : []);
++  });
++  /* занятие принадлежит одному курсу: первая галочка блокирует остальные курсы */
++  const picked = groups.find((g) => g.studs.some((s) => sel.has(key(g.c.id, s.id))));
+   const timeRef = useRef(null);
+   const filesRef = useRef(null);
+   const toggleStudent = (id, on) => setSel((prev) => { const next = new Set(prev); on ? next.add(id) : next.delete(id); return next; });
+@@ -84,7 +97,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+     e.preventDefault();
+     const f = e.currentTarget;
+     const get = (k) => String(new FormData(f).get(k) || "").trim();
+-    const studentIds = studs.filter((s) => sel.has(s.id)).map((s) => s.id);
++    const studentIds = picked ? picked.studs.filter((s) => sel.has(key(picked.c.id, s.id))).map((s) => s.id) : [];
+     if (!studentIds.length) { toast("Выберите хотя бы одного ученика", true); return; }
+     try {
+       const files = await readFiles(filesRef.current);
+@@ -95,7 +108,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+         if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
+         series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
+       }
+-      const j = await api("/api/lessons", { courseId: get("courseId"), studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
++      const j = await api("/api/lessons", { courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
+       closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
+     } catch (err) { toast(err.message, true); }
+   }
+@@ -104,14 +117,22 @@ function LessonModal({ courseId, presetStudent, date, time }) {
+     <>
+       <ModalHead title="Назначить занятие" sub="Дата и время — любые, для одного или нескольких учеников." />
+       <form data-form="lesson" onSubmit={onSubmit}>
+-        <input type="hidden" name="courseId" value={courseId} />
+         <div className="field"><label>Ученики — отметьте хотя бы одного</label>
+-          <div className="wdpick">{studs.map((s) => (
+-            <label className={"wdrow" + (sel.has(s.id) ? " on" : "")} key={s.id}>
+-              <input type="checkbox" checked={sel.has(s.id)} onChange={(e) => toggleStudent(s.id, e.target.checked)} />
+-              <span>{s.name}</span>
+-            </label>
+-          ))}</div>
++          {groups.map(({ c, studs }) => {
++            const off = !!picked && picked.c.id !== c.id;
++            return (
++              <div key={c.id} data-course={c.id}>
++                {!courseId ? <div className="hint" style={{ margin: "8px 0 4px" }}>{c.title}</div> : null}
++                <div className="wdpick">{studs.map((s) => (
++                  <label className={"wdrow" + (sel.has(key(c.id, s.id)) ? " on" : "") + (off ? " off" : "")} key={s.id}>
++                    <input type="checkbox" disabled={off} checked={sel.has(key(c.id, s.id))} onChange={(e) => toggleStudent(key(c.id, s.id), e.target.checked)} />
++                    <span>{s.name}</span>
++                  </label>
++                ))}</div>
++              </div>
++            );
++          })}
++          {!courseId && groups.length > 1 ? <div className="hint">Занятие относится к одному курсу. Чтобы выбрать другой курс, снимите все галочки.</div> : null}
+         </div>
+         <div className="frow">
+           <div className="field"><label htmlFor="l-date">Дата</label><input id="l-date" name="date" type="date" required min={dstr(new Date())} defaultValue={date || dstr(addDays(1))} /></div>
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index b8b1acd..98b5756 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -111,6 +111,7 @@ svg{display:block}
+ .userchip{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+ .avatar{width:32px;height:32px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);
+   display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--gold);flex:none}
++.wdrow.off{opacity:.4;cursor:not-allowed}
+ /* бургер-меню шапки: на узких экранах вторичные кнопки (.tb-wide) уезжают в .topmenu */
+ .tb-menuwrap{position:relative}
+ .tb-burger{display:none}
+-- 
+2.43.0
+

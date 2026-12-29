@@ -1,0 +1,14 @@
+/home/nix/Документы/Simple/Kafedra/scripts/gen_books.py:99: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/nix/Документы/Simple/Kafedra/scripts/gen_books.py:117: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/nix/Документы/Simple/Kafedra/scripts/gen_books.py:142: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/nix/Документы/Simple/Kafedra/scripts/gen_books.py:99: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/nix/Документы/Simple/Kafedra/scripts/gen_books.py:318: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes = True
+BOOK 10 OK -> frontend/src/assets/books/10.webp
+Blender 5.2.3 LTS
+
+Blender quit

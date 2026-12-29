@@ -1,0 +1,29 @@
+
+> kafedra-frontend@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 63 modules transformed.
+rendering chunks...
+computing gzip size...
+../deploy/index.html                   0.64 kB │ gzip:  0.56 kB
+../deploy/assets/4-3zxXj7lM.webp      62.44 kB
+../deploy/assets/13-Hy4tCaet.webp     64.09 kB
+../deploy/assets/7-Bra0PQmR.webp      65.05 kB
+../deploy/assets/2-CEMzAz8V.webp      71.17 kB
+../deploy/assets/12-CImGrBJX.webp     71.49 kB
+../deploy/assets/14-BJTX7eCV.webp     72.94 kB
+../deploy/assets/6-J-83qxEX.webp      73.47 kB
+../deploy/assets/9-D5wD7sbN.webp      73.87 kB
+../deploy/assets/11-wxTCcObh.webp     80.26 kB
+../deploy/assets/0-TKgn3TYH.webp      80.87 kB
+../deploy/assets/10-Df-CvHLN.webp     81.30 kB
+../deploy/assets/15-C1Dmp8L7.webp     86.46 kB
+../deploy/assets/8-Aa_n86u8.webp      88.35 kB
+../deploy/assets/5-DAakmYQ8.webp      89.76 kB
+../deploy/assets/3-BDYoMrXS.webp      90.31 kB
+../deploy/assets/1-DOIIxTHM.webp     107.87 kB
+../deploy/assets/index-D-3PnUm6.css   27.86 kB │ gzip:  6.41 kB
+../deploy/assets/index-DGmcbEfT.js   232.16 kB │ gzip: 71.83 kB
+✓ built in 989ms

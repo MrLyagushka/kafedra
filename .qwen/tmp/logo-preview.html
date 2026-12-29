@@ -1,0 +1,57 @@
+<style>
+.lp{background:#0f0d0a;color:#f4f2ee;font:14px/1.4 system-ui,sans-serif;padding:24px;max-width:980px;margin:0 auto}
+.lp h1{font:600 18px system-ui;margin:0 0 4px}
+.lp p.note{color:rgba(244,242,238,.62);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.card{border:1px solid rgba(244,242,238,.14);border-radius:10px;padding:16px}
+.card h2{font:600 14px system-ui;margin:0 0 2px}
+.card .d{color:rgba(244,242,238,.62);font-size:12px;margin:0 0 14px}
+.lock{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lock.small{gap:7px}
+.name{font:400 24px/1 Georgia,serif}
+.small .name{font-size:17px}
+.sub{display:block;font-size:10px;color:rgba(244,242,238,.62);margin-top:3px}
+.small .sub{font-size:8px}
+.tag{display:inline-block;font-size:11px;border:1px solid rgba(244,242,238,.25);border-radius:99px;padding:1px 8px;margin-bottom:10px;color:rgba(244,242,238,.62)}
+.gold{color:#b8a58a}
+.mono{font:400 34px/1 Georgia,serif;color:#b8a58a}
+.small .mono{font-size:20px}
+.otile{width:42px;height:48px;border:1.5px solid #b8a58a;border-radius:7px;display:flex;align-items:center;justify-content:center;font:400 26px Georgia,serif;color:#b8a58a;flex:none}
+.small .otile{width:22px;height:25px;border-radius:5px;font-size:14px;border-width:1px}
+.pil{font:400 26px/1 Georgia,serif;color:#b8a58a}
+.small .pil{font-size:16px}
+.inline{display:flex;align-items:baseline;gap:8px}
+.inline .sub{display:inline;margin:0;font-size:12px}
+.small .inline .sub{font-size:9px}
+.dot{color:#b8a58a}
+</style>
+<div class="lp">
+<h1>Логотип «Кафедра» — развитие направлений C и D</h1>
+<p class="note">Сверху — масштаб навбара лендинга, снизу — топбар (22px). C и D из прошлого превью оставлены для сравнения.</p>
+<div class="grid">
+<div class="card"><span class="tag">C</span><h2>Монограмма на плашке</h2><p class="d">Прошлый вариант: залитая плашка + «К».</p>
+<div class="lock"><span class="otile" style="background:#b8a58a;border:0;color:#16120d">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span class="otile" style="background:#b8a58a;border:0;color:#16120d">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">D</span><h2>Только текст</h2><p class="d">Прошлый вариант: без знака вовсе.</p>
+<div class="lock"><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">E</span><h2>Золотая «К» без плашки</h2><p class="d">Монограмма как самостоятельный знак, крупнее имени.</p>
+<div class="lock"><span class="mono">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span class="mono">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">F</span><h2>Контурная плашка + «К»</h2><p class="d">Облегчённый C: прозрачная плашка с золотой обводкой и буквой.</p>
+<div class="lock"><span class="otile">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span class="otile">К</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">G</span><h2>Знак «§» перед именем</h2><p class="d">Академический параграф — в тему кафедры, без плашки.</p>
+<div class="lock"><span class="pil">§</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span class="pil">§</span><span><span class="name">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">H</span><h2>Текст, имя золотом</h2><p class="d">D + цветовой акцент: имя в золоте, подзаголовок приглушён.</p>
+<div class="lock"><span><span class="name gold">Кафедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span><span class="name gold">Кафедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">I</span><h2>Одна строка с точкой</h2><p class="d">Имя и подзаголовок в строку через золотую «·» — компактный-lockup.</p>
+<div class="lock"><span class="inline"><span class="name">Кафедра</span><span class="dot">·</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span class="inline"><span class="name">Кафедра</span><span class="dot">·</span><span class="sub">платформа репетиторов</span></span></div></div>
+<div class="card"><span class="tag">J</span><h2>Золотая литера в имени</h2><p class="d">Акцент внутри слова: «К» золотая, остальные буквы белые.</p>
+<div class="lock"><span><span class="name"><span class="gold">К</span>афедра</span><span class="sub">платформа репетиторов</span></span></div>
+<div class="lock small"><span><span class="name"><span class="gold">К</span>афедра</span><span class="sub">платформа репетиторов</span></span></div></div>
+</div>
+</div>

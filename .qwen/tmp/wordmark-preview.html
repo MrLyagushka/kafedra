@@ -1,0 +1,48 @@
+<style>
+.wp{background:#111;color:#f4f2ee;font:14px/1.4 system-ui,sans-serif;padding:24px;max-width:1080px;margin:0 auto}
+.wp h1{font:600 18px system-ui;margin:0 0 4px}
+.wp .note{color:rgba(244,242,238,.62);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{border:1px solid rgba(244,242,238,.14);border-radius:10px;padding:14px}
+.card h2{font:600 14px system-ui;margin:0 0 2px}
+.card .d{color:rgba(244,242,238,.62);font-size:12px;margin:0 0 10px}
+.stage{position:relative;height:240px;background:#000;border-radius:6px;overflow:hidden}
+.nav{position:absolute;left:8%;right:8%;top:11px;display:flex;align-items:baseline;justify-content:space-between;font-size:7px;color:#f4f2ee}
+.nav .lg{font:400 11px Georgia,serif}.nav .lg b{color:#b8a58a;font-weight:400}
+.nav .lk{display:flex;gap:10px;opacity:.85}
+.nav .pill{background:#fff;color:#000;border-radius:3px;padding:2px 6px;font-weight:600}
+.word{position:absolute;font:400 92px/1 Georgia,serif;letter-spacing:-.02em;color:#fff;white-space:nowrap;left:50%;transform:translateX(-50%);top:36px;z-index:1}
+.row{position:absolute;top:123px;left:50%;transform:translateX(-50%);display:flex;gap:12px;font-size:6px;color:rgba(244,242,238,.62);white-space:nowrap;z-index:1}
+.books{position:absolute;left:0;right:0;bottom:-12px;height:82px;z-index:2;display:flex;gap:6px;align-items:flex-end;padding-left:4%}
+.books i{width:52px;height:72px;border-radius:2px;transform:rotate(-7deg)}
+.books i:nth-child(1){background:#2c6e49;height:64px}
+.books i:nth-child(2){background:#b4532a;height:70px}
+.books i:nth-child(3){background:#e8e4dc;height:76px}
+.books i:nth-child(4){background:#3b4a6b;height:80px}
+.books i:nth-child(5){background:#5a3b6b;height:74px}
+.books i:nth-child(6){background:#7a6a3b;height:68px}
+.vA .word{font-size:54px;top:38px}
+.vB .word{font-size:64px;top:70px;left:8%;transform:none}
+.vC .word{font-size:36px;top:130px}
+.vD .word{top:24px}
+.vE .word{color:transparent;-webkit-text-stroke:1px rgba(244,242,238,.45);z-index:0}
+.tag{display:inline-block;font-size:11px;border:1px solid rgba(244,242,238,.25);border-radius:99px;padding:1px 8px;margin-bottom:8px;color:rgba(244,242,238,.62)}
+</style>
+<div class="wp">
+<h1>Вордмарк «Кафедра» — варианты расположения</h1>
+<p class="note">Мини-макет лендинга: навбар, слово, строка предметов, книги снизу. Сейчас гигантское слово наезжает на строку и книги.</p>
+<div class="grid">
+<div class="card"><span class="tag">сейчас</span><h2>Как есть</h2><p class="d">38vh по центру: низ слова тонет в строке предметов и книгах.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="card vA"><span class="tag">A</span><h2>Компактно над строкой</h2><p class="d">Слово ~24vh по центру в верхней трети; строка и книги не тронуты.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="card vB"><span class="tag">B</span><h2>Слева, editorial</h2><p class="d">Слово ~30vh прижато к левому краю 8vw, асимметрия с диагональю книг.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="card vC"><span class="tag">C</span><h2>Между строкой и книгами</h2><p class="d">Слово ~16vh по центру под строкой предметов, над книгами — связка блоков.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="card vD"><span class="tag">D</span><h2>Гигантское, поднято вверх</h2><p class="d">Масштаб 38vh сохранён, слово поднято в верхнюю половину — низ чист от строки и книг.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="card vE"><span class="tag">E</span><h2>Контур-водяной знак</h2><p class="d">Гигантское слово остаётся на месте, но контуром и ПОД книгами/строкой — фон, не конкуренция.</p>
+<div class="stage"><div class="nav"><span class="lg"><b>К</b>афедра</span><span class="lk"><span>Курсы</span><span>Расписание</span><span>Проверка ДЗ</span><span>Уведомления</span></span><span class="pill">Создать аккаунт</span></div><div class="word">Кафедра</div><div class="row"><span>Математика</span><span>Физика</span><span>Английский</span><span>История</span><span>Информатика</span><span>Химия</span><span>Литература</span><span>Биология</span></div><div class="books"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+</div>
+</div>

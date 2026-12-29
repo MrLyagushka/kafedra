@@ -1,0 +1,583 @@
+From ff8d2fbd0e8c81819fa9bf859d60a5be6f05cd70 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 22:39:35 +0000
+Subject: [PATCH 5/6] =?UTF-8?q?feat:=20=D0=BD=D0=B0=D0=BF=D0=BE=D0=BC?=
+ =?UTF-8?q?=D0=B8=D0=BD=D0=B0=D0=BD=D0=B8=D1=8F=20=C2=AB=D0=A1=D0=BA=D0=BE?=
+ =?UTF-8?q?=D1=80=D0=BE=20=D0=B7=D0=B0=D0=BD=D1=8F=D1=82=D0=B8=D0=B5=C2=BB?=
+ =?UTF-8?q?=20=D0=B7=D0=B0=2024/3/1=20=D1=87=D0=B0=D1=81=20=D1=81=20=D0=BD?=
+ =?UTF-8?q?=D0=B0=D1=81=D1=82=D1=80=D0=BE=D0=B9=D0=BA=D0=BE=D0=B9=20=D0=BF?=
+ =?UTF-8?q?=D0=BE=D1=80=D0=BE=D0=B3=D0=BE=D0=B2=20(=D1=81=D0=B0=D0=B9?=
+ =?UTF-8?q?=D1=82=20=D0=B8=20Telegram)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ README.md                         |  3 +-
+ frontend/src/actions.js           |  8 +++
+ frontend/src/components/Modal.jsx | 16 ++++-
+ kafedra/db.py                     | 13 ++++
+ kafedra/handlers/__init__.py      |  1 +
+ kafedra/handlers/auth.py          | 13 ++++
+ kafedra/handlers/lessons.py       | 12 ++--
+ kafedra/helpers.py                | 30 ----------
+ kafedra/reminders.py              | 98 +++++++++++++++++++++++++++++++
+ kafedra/state.py                  |  4 +-
+ kafedra/tg.py                     | 18 +++++-
+ server.py                         |  3 +-
+ tests/test_api.py                 | 65 +++++++++++++-------
+ tests/test_tg_bot.py              | 15 +++++
+ 14 files changed, 237 insertions(+), 62 deletions(-)
+ create mode 100644 kafedra/reminders.py
+
+diff --git a/README.md b/README.md
+index af2aee8..5dbf092 100644
+--- a/README.md
++++ b/README.md
+@@ -135,7 +135,8 @@ Telegram-бот и ссылки на сайт настраиваются в `.en
+   стримингом через `/api/files/<id>` с проверкой прав (автор, репетитор курса,
+   подключённые ученики); без токена — 401.
+ - **Уведомления**: сервер создаёт события (новое ДЗ, сдача, оценка, занятие,
+-  напоминание за сутки до урока); клиент опрашивает сервер каждые 15 с и показывает
++  «Скоро занятие» за 3 и 1 час, по желанию — за 24; пороги включаются в
++  «Уведомлениях», приходят ученику и репетитору на сайт и в Telegram); клиент опрашивает сервер каждые 15 с и показывает
+   push в браузере + центр уведомлений с непрочитанными.
+ - **Telegram-бот** (`kafedra/tg.py`, только stdlib): включается env `KAFEDRA_TG_TOKEN`.
+   Личный код и ссылка `t.me/<бот>?start=<код>` — в «Уведомлениях» ученика и
+diff --git a/frontend/src/actions.js b/frontend/src/actions.js
+index a11dcec..fe3989d 100644
+--- a/frontend/src/actions.js
++++ b/frontend/src/actions.js
+@@ -38,6 +38,14 @@ export function openCourse(id) {
+ export const setTab = (t) => { state.tab = t; emit(); };
+ export const toggleBell = () => { state.bellOpen = !state.bellOpen; state.menuOpen = false; emit(); };
+ export const toggleMenu = () => { state.menuOpen = !state.menuOpen; state.bellOpen = false; emit(); };
++export async function setReminder(hours, on) {
++  const set = new Set(me().remindHours);
++  on ? set.add(hours) : set.delete(hours);
++  try {
++    await api("/api/reminders", { hours: [...set] });
++    await refresh();
++  } catch (e) { toast(e.message, true); }
++}
+ export const openNotifSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("notif-settings"); };
+ export const openSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("profile"); };
+ 
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index d15a41d..c922b3f 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -8,7 +8,7 @@ import {
+ import {
+   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
+ } from "../utils.js";
+-import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink, enableNotifs } from "../actions.js";
++import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink, enableNotifs, setReminder } from "../actions.js";
+ import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
+ import { HistoryBlock } from "./Course.jsx";
+ 
+@@ -942,6 +942,7 @@ function TgBlock({ u }) {
+ 
+ /* ---------- уведомления: браузер и Telegram ---------- */
+ function NotifModal() {
++  useStore();
+   const u = me();
+   if (!u) return null;
+   const perm = "Notification" in window ? Notification.permission : null;
+@@ -954,6 +955,19 @@ function NotifModal() {
+         : perm === "default" ? "Выключены."
+         : "Этот браузер не поддерживает уведомления."}</div>
+       {perm === "default" ? <button type="button" className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
++      <div style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
++        <div style={{ fontSize: 14.5, fontWeight: 600 }}>Напоминания о занятиях</div>
++        <div className="hint" style={{ margin: "6px 0 10px" }}>«Скоро занятие» — на сайте и в Telegram.</div>
++        <div className="wdpick">{[[24, "За 24 часа"], [3, "За 3 часа"], [1, "За 1 час"]].map(([h, label]) => {
++          const on = !!u.remindHours?.includes(h);
++          return (
++            <label className={"wdrow" + (on ? " on" : "")} key={h}>
++              <input type="checkbox" data-hours={h} checked={on} onChange={(e) => setReminder(h, e.target.checked)} />
++              <span>{label}</span>
++            </label>
++          );
++        })}</div>
++      </div>
+       {u.tgBot ? <TgBlock u={u} /> : null}
+     </>
+   );
+diff --git a/kafedra/db.py b/kafedra/db.py
+index 2263aa4..4e80dba 100644
+--- a/kafedra/db.py
++++ b/kafedra/db.py
+@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS lessons(
+   date TEXT NOT NULL, time TEXT NOT NULL, duration INTEGER NOT NULL,
+   topic TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0,
+   series_id TEXT, series_idx INTEGER NOT NULL DEFAULT 0, status TEXT);
++CREATE TABLE IF NOT EXISTS lesson_reminders(
++  lesson_id TEXT NOT NULL, user_id TEXT NOT NULL, hours INTEGER NOT NULL,
++  starts TEXT NOT NULL, sent_at INTEGER NOT NULL,
++  UNIQUE(lesson_id, user_id, hours, starts));
+ CREATE TABLE IF NOT EXISTS lesson_students(
+   lesson_id TEXT NOT NULL, student_id TEXT NOT NULL,
+   UNIQUE(lesson_id, student_id));
+@@ -164,6 +168,15 @@ def init_db(db_path=None):
+         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+         if "hw_prompt" not in ucols:
+             c.execute("ALTER TABLE users ADD COLUMN hw_prompt TEXT")
++        # пороги напоминаний о занятиях (NULL = по умолчанию)
++        ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
++        if "remind_hours" not in ucols:
++            c.execute("ALTER TABLE users ADD COLUMN remind_hours TEXT")
++        # когда назначено/перенесено: пороги раньше этого момента не шлются
++        lcols = [r[1] for r in c.execute("PRAGMA table_info(lessons)")]
++        if "scheduled_at" not in lcols:
++            c.execute("ALTER TABLE lessons ADD COLUMN scheduled_at INTEGER NOT NULL DEFAULT 0")
++            c.execute("UPDATE lessons SET scheduled_at=?", (now_ms(),))
+         # код репетитора для привязки учеников; старым репетиторам — генерируем
+         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+         if "tutor_code" not in ucols:
+diff --git a/kafedra/handlers/__init__.py b/kafedra/handlers/__init__.py
+index 588c997..e0733d9 100644
+--- a/kafedra/handlers/__init__.py
++++ b/kafedra/handlers/__init__.py
+@@ -15,6 +15,7 @@ ROUTES = {
+     ("POST", "/api/profile"): auth.profile,
+     ("POST", "/api/tg-code-regen"): auth.tg_code_regen,
+     ("POST", "/api/tg-unlink"): auth.tg_unlink,
++    ("POST", "/api/reminders"): auth.reminders,
+     ("POST", "/api/demo"): auth.demo,
+     ("POST", "/api/migrate"): auth.migrate,
+     ("GET", "/api/state"): state.get_state,
+diff --git a/kafedra/handlers/auth.py b/kafedra/handlers/auth.py
+index 1d6c4fd..6e44a9e 100644
+--- a/kafedra/handlers/auth.py
++++ b/kafedra/handlers/auth.py
+@@ -4,6 +4,7 @@ import re
+ 
+ from ..auth import check_pass, hash_pass, needs_rehash, new_session
+ from ..helpers import ApiError, gen_invite_code, notify, now_ms, pub_user, uid
++from ..reminders import HOURS
+ from ..state import seed_demo
+ 
+ 
+@@ -94,6 +95,18 @@ def profile(ctx):
+     return {"ok": True, "user": pub_user(row)}
+ 
+ 
++def reminders(ctx):
++    """Пороги напоминаний о занятиях: hours — подмножество [24, 3, 1]."""
++    user = ctx.auth()
++    raw = ctx.body.get("hours")
++    if not isinstance(raw, list) or any(type(h) is not int or h not in HOURS for h in raw):
++        raise ApiError("Некорректные настройки напоминаний")
++    hours = [h for h in HOURS if h in raw]
++    ctx.c.execute("UPDATE users SET remind_hours=? WHERE id=?",
++                  (",".join(map(str, hours)), user["id"]))
++    return {"ok": True, "hours": hours}
++
++
+ def tg_code_regen(ctx):
+     """Новый личный код для Telegram (ученик или репетитор): старый
+     перестаёт работать, уже привязанные чаты остаются."""
+diff --git a/kafedra/handlers/lessons.py b/kafedra/handlers/lessons.py
+index 6620f22..52090c6 100644
+--- a/kafedra/handlers/lessons.py
++++ b/kafedra/handlers/lessons.py
+@@ -2,7 +2,7 @@
+ import datetime
+ 
+ from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
+-                       fmt_dt, notify, save_files, to_int, uid, valid_date,
++                       fmt_dt, notify, now_ms, save_files, to_int, uid, valid_date,
+                        valid_time)
+ 
+ 
+@@ -88,8 +88,8 @@ def create_lessons(ctx):
+             tp = topics[len(made) % len(topics)] if topics else topic
+             lid = uid()
+             # lessons.student_id — dormant (NOT NULL): первый ученик группы
+-            c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded,series_id,series_idx) VALUES(?,?,?,?,?,?,?,0,?,?)",
+-                      (lid, course["id"], sids[0], d.isoformat(), t, duration, tp, series_id, len(made)))
++            c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded,series_id,series_idx,scheduled_at) VALUES(?,?,?,?,?,?,?,0,?,?,?)",
++                      (lid, course["id"], sids[0], d.isoformat(), t, duration, tp, series_id, len(made), now_ms()))
+             _set_participants(c, lid, sids)
+             save_files(c, "lesson", lid, user["id"], b.get("files"))
+             made.append((lid, d.isoformat(), t, tp))
+@@ -126,8 +126,10 @@ def edit_lesson(ctx):
+              - datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}"))
+     for r in targets:
+         nd = datetime.datetime.fromisoformat(f"{r['date']}T{r['time']}") + delta
+-        c.execute("UPDATE lessons SET date=?, time=?, duration=?, topic=?, reminded=0 WHERE id=?",
++        c.execute("UPDATE lessons SET date=?, time=?, duration=?, topic=? WHERE id=?",
+                   (nd.date().isoformat(), nd.strftime("%H:%M"), dur, topic, r["id"]))
++        if delta:  # перенос по времени — напоминания считаются заново
++            c.execute("UPDATE lessons SET reminded=0, scheduled_at=? WHERE id=?", (now_ms(), r["id"]))
+         if sids is not None:
+             _set_participants(c, r["id"], sids)
+         # edit ДОБАВЛЯЕТ файлы конспекта (лимит общий с существующими)
+@@ -155,6 +157,8 @@ def set_status(ctx):
+     if status not in (None, "cancelled", "rescheduled"):
+         raise ApiError("Некорректный статус занятия", 400)
+     c.execute("UPDATE lessons SET status=? WHERE id=?", (status, l["id"]))
++    if status is None and l["status"]:
++        c.execute("UPDATE lessons SET scheduled_at=? WHERE id=?", (now_ms(), l["id"]))
+     link = {"courseId": course["id"], "tab": "schedule"}
+     label = {"cancelled": "отменено", "rescheduled": "перенесено"}.get(status)
+     for sid in _participants(c, l["id"]):
+diff --git a/kafedra/helpers.py b/kafedra/helpers.py
+index bdef068..4cacf16 100644
+--- a/kafedra/helpers.py
++++ b/kafedra/helpers.py
+@@ -225,36 +225,6 @@ def fmt_dt(date_s, time_s):
+     return f"{d.day} {months[d.month - 1]} в {time_s}"
+ 
+ 
+-def run_reminders(c):
+-    now = datetime.datetime.now()
+-    rows = c.execute("SELECT * FROM lessons WHERE reminded=0").fetchall()
+-    for l in rows:
+-        try:
+-            t = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
+-        except ValueError:
+-            continue
+-        delta = (t - now).total_seconds()
+-        if 0 < delta <= 86400:
+-            c.execute("UPDATE lessons SET reminded=1 WHERE id=?", (l["id"],))
+-            course = c.execute("SELECT * FROM courses WHERE id=?", (l["course_id"],)).fetchone()
+-            if not course or course["archived"]:
+-                continue
+-            sids = [r["student_id"] for r in c.execute(
+-                "SELECT student_id FROM lesson_students WHERE lesson_id=?", (l["id"],))]
+-            when = fmt_dt(l["date"], l["time"])
+-            link = {"courseId": course["id"], "tab": "schedule"}
+-            for sid in sids:
+-                notify(c, sid,
+-                       f"Напоминание: занятие «{l['topic']}» по курсу «{course['title']}» — {when}.",
+-                       "lesson", link)
+-            names = ", ".join(r["name"] for r in c.execute(
+-                f"SELECT name FROM users WHERE id IN ({','.join('?' * len(sids))})", sids)) if sids else ""
+-            word = "учеником" if len(sids) <= 1 else "учениками"
+-            notify(c, course["tutor_id"],
+-                   f"Скоро занятие с {word} {names}: «{l['topic']}», {when}.",
+-                   "lesson", link)
+-
+-
+ def run_lesson_hw(c):
+     """Авто-выдача ДЗ, привязанных к уроку, при начале урока.
+ 
+diff --git a/kafedra/reminders.py b/kafedra/reminders.py
+new file mode 100644
+index 0000000..40a82f7
+--- /dev/null
++++ b/kafedra/reminders.py
+@@ -0,0 +1,98 @@
++"""Напоминания «Скоро занятие» за 24, 3 и 1 час.
++
++Пороги каждый пользователь включает сам (users.remind_hours), по умолчанию
++3 и 1 час. Сайт и Telegram берут события из due(), дедуп у каждого свой.
++"""
++import datetime
++import threading
++import time
++
++from .db import conn
++from .helpers import fmt_dt, notify, now_ms
++
++HOURS = (24, 3, 1)
++DEFAULT_HOURS = (3, 1)
++TICK_SECONDS = 60
++LEFT = {24: "через 24 часа", 3: "через 3 часа", 1: "через 1 час"}
++
++
++def user_hours(user):
++    """Включённые пороги: NULL — по умолчанию, '' — все выключены."""
++    raw = user["remind_hours"]
++    if raw is None:
++        return DEFAULT_HOURS
++    return tuple(h for h in HOURS if str(h) in raw.split(","))
++
++
++def due(c, now=None):
++    """(lesson, course, user_id, hours, text) — что пора напомнить сейчас.
++
++    Действует только ближайшее к занятию окно (пропущенные более ранние не
++    досылаются). Порог, наступивший раньше назначения/переноса, пропускается.
++    """
++    now = now or datetime.datetime.now()
++    days = (now.date().isoformat(), (now.date() + datetime.timedelta(days=2)).isoformat())
++    rows = c.execute(
++        "SELECT * FROM lessons WHERE date BETWEEN ? AND ?"
++        " AND (status IS NULL OR status='')", days).fetchall()
++    for l in rows:
++        try:
++            start = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
++        except ValueError:
++            continue
++        left = (start - now).total_seconds()
++        if left <= 0:
++            continue
++        hours = next((h for h in sorted(HOURS) if left <= h * 3600), None)
++        if hours is None:
++            continue
++        moment = start - datetime.timedelta(hours=hours)
++        if moment.timestamp() * 1000 < (l["scheduled_at"] or 0):
++            continue
++        course = c.execute("SELECT * FROM courses WHERE id=?", (l["course_id"],)).fetchone()
++        if not course or course["archived"]:
++            continue
++        students = c.execute(
++            "SELECT u.* FROM lesson_students ls JOIN users u ON u.id=ls.student_id"
++            " WHERE ls.lesson_id=?", (l["id"],)).fetchall()
++        tutor = c.execute("SELECT * FROM users WHERE id=?", (course["tutor_id"],)).fetchone()
++        head = f"Скоро занятие ({LEFT[hours]}): «{l['topic']}» по курсу «{course['title']}»"
++        when = fmt_dt(l["date"], l["time"])
++        for u in students:
++            if hours in user_hours(u):
++                yield l, course, u["id"], hours, f"{head} — {when}."
++        if tutor and hours in user_hours(tutor):
++            names = ", ".join(u["name"] for u in students)
++            yield l, course, tutor["id"], hours, f"{head} — {when}. Участники: {names}."
++
++
++def run_reminders(c, now=None):
++    """Уведомления на сайте (колокольчик и браузер), по одному на порог."""
++    for l, course, user_id, hours, text in due(c, now):
++        cur = c.execute(
++            "INSERT OR IGNORE INTO lesson_reminders(lesson_id,user_id,hours,starts,sent_at)"
++            " VALUES(?,?,?,?,?)",
++            (l["id"], user_id, hours, f"{l['date']}T{l['time']}", now_ms()))
++        if cur.rowcount:
++            c.execute("UPDATE lessons SET reminded=1 WHERE id=?", (l["id"],))
++            notify(c, user_id, text, "lesson", {"courseId": course["id"], "tab": "schedule"})
++    # занятия старше недели уже начались — их отметки больше не нужны
++    c.execute("DELETE FROM lesson_reminders WHERE sent_at<?", (now_ms() - 7 * 86400000,))
++
++
++def _loop():
++    while True:
++        c = conn()
++        try:
++            run_reminders(c)
++            c.commit()
++        except Exception as e:
++            print(f"Напоминания: {e}")
++        finally:
++            c.close()
++        time.sleep(TICK_SECONDS)
++
++
++def start():
++    """Фоновый таймер: напоминания приходят и без открытого сайта."""
++    threading.Thread(target=_loop, daemon=True, name="reminders").start()
+diff --git a/kafedra/state.py b/kafedra/state.py
+index b75cf01..ecd71c7 100644
+--- a/kafedra/state.py
++++ b/kafedra/state.py
+@@ -7,7 +7,8 @@ from . import config
+ from .auth import hash_pass
+ from .helpers import (file_meta, gen_invite_code, notify, now_ms, pub_user,
+                       remaining_paid, run_lesson_hw, run_paid_alerts,
+-                      run_reminders, sub_versions, uid)
++                      sub_versions, uid)
++from .reminders import run_reminders, user_hours
+ 
+ 
+ def state(c, user):
+@@ -128,6 +129,7 @@ def state(c, user):
+         tg_code = gen_invite_code(c)
+         c.execute("UPDATE users SET tg_code=? WHERE id=?", (tg_code, me))
+     me_pub["tgCode"] = tg_code
++    me_pub["remindHours"] = list(user_hours(user))
+     bot = c.execute("SELECT value FROM tg_meta WHERE key='username'").fetchone()
+     me_pub["tgBot"] = bot["value"] if bot else None
+     me_pub["tgLinks"] = [
+diff --git a/kafedra/tg.py b/kafedra/tg.py
+index 59d90ca..ede23df 100644
+--- a/kafedra/tg.py
++++ b/kafedra/tg.py
+@@ -23,7 +23,7 @@ import time
+ import urllib.error
+ import urllib.request
+ 
+-from . import config
++from . import config, reminders
+ from .db import conn
+ from .helpers import fmt_dt, now_ms, remaining_paid, uid
+ 
+@@ -166,8 +166,8 @@ def _mode_callback(c, cb):
+         text = ("Режим: Родитель. Сообщу, когда останется 1 оплаченное занятие "
+                 "и когда оплаченные занятия закончатся.")
+     else:
+-        text = ("Режим: Ученик. Сообщу о дедлайнах ДЗ (за 24 часа) "
+-                "и о несданных ДЗ (ежедневно в 12:00).")
++        text = ("Режим: Ученик. Сообщу о дедлайнах ДЗ (за 24 часа), "
++                "о несданных ДЗ (ежедневно в 12:00) и о скорых занятиях.")
+     return (text, (cb.get("message") or {}).get("message_id"))
+ 
+ 
+@@ -317,6 +317,17 @@ def _tutor_events(c, token, link, tutor):
+             _mark(c, key)
+ 
+ 
++def _lesson_events(c, token, chats, now):
++    """«Скоро занятие» ученику и репетитору; родителям не шлётся."""
++    for l, _course, user_id, hours, text in reminders.due(c, now):
++        for link in chats:
++            if link["student_id"] != user_id or link["mode"] not in ("student", "tutor"):
++                continue
++            key = f"remind:{link['chat_id']}:{l['id']}:{l['date']}T{l['time']}:{hours}"
++            if not _sent(c, key) and _try_send(c, token, link["chat_id"], text + _site_link()):
++                _mark(c, key)
++
++
+ def run_tg_events(c, token, now=None):
+     """Один тик таймера: события по всем привязанным чатам с режимом."""
+     now = now or datetime.datetime.now()
+@@ -330,6 +341,7 @@ def run_tg_events(c, token, now=None):
+             _parent_events(c, token, link, user)
+         else:
+             _student_events(c, token, link, user, now)
++    _lesson_events(c, token, c.execute("SELECT * FROM tg_links WHERE mode IS NOT NULL").fetchall(), now)
+     c.execute("DELETE FROM tg_sent WHERE sent_at<?", (now_ms() - SENT_TTL_MS,))
+ 
+ 
+diff --git a/server.py b/server.py
+index 65efde9..b2de531 100644
+--- a/server.py
++++ b/server.py
+@@ -14,7 +14,7 @@ import sqlite3
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from urllib.parse import parse_qs, urlparse
+ 
+-from kafedra import handlers, ratelimit, static, tg
++from kafedra import handlers, ratelimit, reminders, static, tg
+ from kafedra.config import DB_PATH
+ from kafedra.context import Ctx
+ from kafedra.db import conn, init_db
+@@ -124,6 +124,7 @@ def main():
+     host = args.host if args.host is not None else (os.environ.get("KAFEDRA_HOST") or "127.0.0.1")
+     init_db()
+     tg.start()
++    reminders.start()
+     srv = ThreadingHTTPServer((host, port), Handler)
+     print(f"Кафедра: http://{host}:{port} (база: {DB_PATH})")
+     srv.serve_forever()
+diff --git a/tests/test_api.py b/tests/test_api.py
+index 8d1bfe4..03a107f 100644
+--- a/tests/test_api.py
++++ b/tests/test_api.py
+@@ -25,6 +25,7 @@ server.py не импортируется, формат хешей пароле
+ """
+ import base64
+ import datetime
++import sqlite3
+ import http.client
+ import json
+ import os
+@@ -1302,27 +1303,49 @@ class TestNotifications(ApiTestCase):
+     def test_read_requires_auth(self):
+         self.err("POST", "/api/notifications/read", 401, {"all": True})
+ 
+-    def test_lesson_reminder_within_24h(self):
+-        sc = self.scenario()
+-        now = datetime.datetime.now()
+-        soon = now + datetime.timedelta(hours=2)
+-        past = now - datetime.timedelta(hours=2)
+-        self.mk_lesson(sc, date=soon.date().isoformat(), time_=soon.strftime("%H:%M"), topic="СкороУрок")
+-        self.mk_lesson(sc, date=past.date().isoformat(), time_=past.strftime("%H:%M"), topic="ПрошедшийУрок")
+-        # /api/state запускает run_reminders
+-        stud_state = self.state(sc.student)
+-        self.assertTrue(self.has_notif(sc.student, kind="lesson", startswith="Напоминание:"))
+-        self.assertTrue(any("СкороУрок" in n["text"] for n in stud_state["db"]["notifications"]
+-                            if n["text"].startswith("Напоминание:")))
+-        self.assertTrue(self.has_notif(sc.tutor, kind="lesson", contains="Скоро занятие"))
+-        lessons = stud_state["db"]["lessons"]
+-        self.assertTrue(self.find(lessons, topic="СкороУрок")["reminded"])
+-        self.assertFalse(self.find(lessons, topic="ПрошедшийУрок")["reminded"])
+-        # повторный state не дублирует напоминание
+-        n_before = len([n for n in self.notifs(sc.student) if n["text"].startswith("Напоминание:")])
++    def _reminders(self, token):
++        return [n for n in self.notifs(token) if n["text"].startswith("Скоро занятие")]
++
++    def _lesson_in(self, sc, minutes, topic):
++        """Урок через minutes минут, назначенный «давно» (пороги не пропущены)."""
++        t = datetime.datetime.now() + datetime.timedelta(minutes=minutes)
++        self.mk_lesson(sc, date=t.date().isoformat(), time_=t.strftime("%H:%M"), topic=topic)
++        c = sqlite3.connect(self.db_path)
++        c.execute("UPDATE lessons SET scheduled_at=0 WHERE topic=?", (topic,))
++        c.commit()
++        c.close()
++
++    def test_lesson_reminder_once_per_threshold(self):
++        sc = self.scenario()
++        self._lesson_in(sc, 150, "СкороУрок")
++        self._lesson_in(sc, -120, "ПрошедшийУрок")
++        st = self.state(sc.student)
++        for token in (sc.student, sc.tutor):
++            texts = [n["text"] for n in self._reminders(token)]
++            self.assertEqual(len(texts), 1)
++            self.assertIn("через 3 часа", texts[0])
++        self.assertTrue(self.find(st["db"]["lessons"], topic="СкороУрок")["reminded"])
++        self.assertFalse(self.find(st["db"]["lessons"], topic="ПрошедшийУрок")["reminded"])
++        self.state(sc.student)
++        self.assertEqual(len(self._reminders(sc.student)), 1)
++
++    def test_passed_threshold_skipped_for_new_lesson(self):
++        sc = self.scenario()
++        t = datetime.datetime.now() + datetime.timedelta(hours=2)
++        self.mk_lesson(sc, date=t.date().isoformat(), time_=t.strftime("%H:%M"), topic="Поздний")
++        self.state(sc.student)
++        self.assertEqual(self._reminders(sc.student), [])
++
++    def test_reminder_settings(self):
++        sc = self.scenario()
++        self.assertEqual(self.me(sc.student)["remindHours"], [3, 1])
++        self.ok("POST", "/api/reminders", {"hours": []}, sc.student)
++        self.assertEqual(self.me(sc.student)["remindHours"], [])
++        self._lesson_in(sc, 40, "Тихий")
+         self.state(sc.student)
+-        n_after = len([n for n in self.notifs(sc.student) if n["text"].startswith("Напоминание:")])
+-        self.assertEqual(n_before, n_after)
++        self.assertEqual(self._reminders(sc.student), [])
++        self.assertEqual(len(self._reminders(sc.tutor)), 1)
++        self.err("POST", "/api/reminders", 400, {"hours": [5]}, sc.student)
+ 
+     def test_far_lesson_not_reminded(self):
+         sc = self.scenario()
+@@ -1330,7 +1353,7 @@ class TestNotifications(ApiTestCase):
+         st = self.state(sc.student)
+         self.assertFalse(self.find(st["db"]["lessons"], topic="Далёкое")["reminded"])
+         self.assertFalse(any("Далёкое" in n["text"] for n in st["db"]["notifications"]
+-                             if n["text"].startswith("Напоминание:")))
++                             if n["text"].startswith("Скоро занятие")))
+ 
+ 
+ # ---------------------------------------------------------------------------
+diff --git a/tests/test_tg_bot.py b/tests/test_tg_bot.py
+index 7958a95..2cc2fe6 100644
+--- a/tests/test_tg_bot.py
++++ b/tests/test_tg_bot.py
+@@ -203,6 +203,21 @@ class TgFake:
+ 
+ class TestTgBot(unittest.TestCase):
+ 
++    def test_lesson_reminder_to_student_and_tutor_only(self):
++        lid = uid()
++        self.c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic)"
++                       " VALUES(?,?,?,'2030-05-10','15:00',60,'Дроби')",
++                       (lid, self.course, self.student))
++        self.c.execute("INSERT INTO lesson_students VALUES(?,?)", (lid, self.student))
++        self._chat(1, "student")
++        self._chat(2, "parent")
++        self._chat(3, "tutor", student=self.tutor)
++        for _ in range(2):  # второй тик не дублирует
++            tg.run_tg_events(self.c, "t", datetime.datetime(2030, 5, 10, 12, 30))
++        sent = self.c.execute("SELECT key FROM tg_sent WHERE key LIKE 'remind:%'").fetchall()
++        self.assertEqual(sorted(r["key"].split(":")[1] for r in sent), ["1", "3"])
++
++
+     def setUp(self):
+         fd, self.db_path = tempfile.mkstemp(suffix=".db", prefix="kafedra_tg_test_")
+         os.close(fd)
+-- 
+2.43.0
+

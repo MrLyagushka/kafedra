@@ -1,0 +1,186 @@
+From c00837c0db5d514ed884620f75aee84f6018b6ac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 22:37:29 +0000
+Subject: [PATCH 4/6] =?UTF-8?q?feat:=20=C2=AB=D0=A3=D0=B2=D0=B5=D0=B4?=
+ =?UTF-8?q?=D0=BE=D0=BC=D0=BB=D0=B5=D0=BD=D0=B8=D1=8F=C2=BB=20=D0=B2=20?=
+ =?UTF-8?q?=D0=B3=D0=BB=D0=B0=D0=B2=D0=BD=D0=BE=D0=BC=20=D0=BC=D0=B5=D0=BD?=
+ =?UTF-8?q?=D1=8E=20=D0=BD=D0=B0=20=D0=9F=D0=9A,=20Telegram=20=D1=83=D0=B1?=
+ =?UTF-8?q?=D1=80=D0=B0=D0=BD=20=D0=B8=D0=B7=20=C2=AB=D0=9D=D0=B0=D1=81?=
+ =?UTF-8?q?=D1=82=D1=80=D0=BE=D0=B5=D0=BA=C2=BB?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ README.md                          |  4 ++--
+ frontend/src/components/Modal.jsx  | 20 --------------------
+ frontend/src/components/Topbar.jsx |  5 ++---
+ kafedra/tg.py                      |  8 ++++----
+ shots/test_tg_profile.py           | 16 +++++++++++-----
+ 5 files changed, 19 insertions(+), 34 deletions(-)
+
+diff --git a/README.md b/README.md
+index 4f67824..af2aee8 100644
+--- a/README.md
++++ b/README.md
+@@ -138,8 +138,8 @@ Telegram-бот и ссылки на сайт настраиваются в `.en
+   напоминание за сутки до урока); клиент опрашивает сервер каждые 15 с и показывает
+   push в браузере + центр уведомлений с непрочитанными.
+ - **Telegram-бот** (`kafedra/tg.py`, только stdlib): включается env `KAFEDRA_TG_TOKEN`.
+-  Личный код и ссылка `t.me/<бот>?start=<код>` — в «Настройках» ученика и
+-  репетитора (там же «Обновить код» и список привязанных чатов с отключением).
++  Личный код и ссылка `t.me/<бот>?start=<код>` — в «Уведомлениях» ученика и
++  репетитора (верхнее меню, на телефоне — бургер; там же «Обновить код» и список привязанных чатов с отключением).
+   Один чат — один пользователь. Код ученика: режим выбирается кнопками в боте
+   («Родитель» / «Ученик», смена — `/mode`, отвязка — `/stop`). Родителю:
+   осталось 1 оплаченное занятие и «занятия закончились — оплатите абонемент»
+diff --git a/frontend/src/components/Modal.jsx b/frontend/src/components/Modal.jsx
+index 622a60f..d15a41d 100644
+--- a/frontend/src/components/Modal.jsx
++++ b/frontend/src/components/Modal.jsx
+@@ -912,26 +912,6 @@ function ProfileModal() {
+           </div>
+         </div>
+       ) : null}
+-      {u.tgBot ? (
+-        <div className="tg-block" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+-          <div style={{ fontSize: 14.5, fontWeight: 600 }}>Telegram-уведомления</div>
+-          <div className="hint" style={{ margin: "6px 0 10px" }}>{u.role === "tutor"
+-            ? "Откройте бота и отправьте ему код — он привяжется к вам. Репетитору приходят уведомления о сдачах ДЗ учениками и об остатке оплаченных занятий (3, 1, 0)."
+-            : "Откройте бота и отправьте ему код — он привяжется к вам. Режим (родитель / ученик) выбирается кнопками в боте. Родителю приходят уведомления об оплаченных занятиях, ученику — о дедлайнах и несданных ДЗ."}</div>
+-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+-            <span className="codepill">{u.tgCode}<button type="button" data-action="copy-tg-code" aria-label="Скопировать код" onClick={() => copyCode(u.tgCode)}><Ic name="copy" /></button></span>
+-            <a className="btn btn-ghost btn-sm" href={`https://t.me/${u.tgBot}?start=${u.tgCode}`} target="_blank" rel="noreferrer" data-action="open-tg-bot">Открыть бота</a>
+-            <button type="button" className="btn btn-ghost btn-sm" data-action="tg-regen" onClick={tgRegenCode}>Обновить код</button>
+-          </div>
+-          {u.tgLinks?.length ? u.tgLinks.map((l) => (
+-            <div className="row" key={l.id} style={{ marginTop: 8 }}>
+-              <div className="grow"><div className="t">{l.name}</div>
+-                <div className="d">{l.mode === "tutor" ? "Репетитор" : l.mode === "parent" ? "Родитель" : l.mode === "student" ? "Ученик" : "Режим не выбран"}</div></div>
+-              <div className="actions"><button type="button" className="btn btn-danger btn-sm" data-action="tg-unlink" data-id={l.id} onClick={() => tgUnlink(l.id, l.name)}>Отключить</button></div>
+-            </div>
+-          )) : <div className="hint" style={{ marginTop: 10 }}>Привязанных чатов пока нет.</div>}
+-        </div>
+-      ) : null}
+     </>
+   );
+ }
+diff --git a/frontend/src/components/Topbar.jsx b/frontend/src/components/Topbar.jsx
+index d4d968e..a3b2dfa 100644
+--- a/frontend/src/components/Topbar.jsx
++++ b/frontend/src/components/Topbar.jsx
+@@ -2,7 +2,7 @@ import React from "react";
+ import { Ic } from "../icons.jsx";
+ import { db, state, useStore } from "../store.js";
+ import { relTime, initials } from "../utils.js";
+-import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, openNotifSettings, logout } from "../actions.js";
++import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, openSettings, openNotifSettings, logout } from "../actions.js";
+ 
+ function Bell({ u }) {
+   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
+@@ -21,7 +21,6 @@ function Bell({ u }) {
+ export default function Topbar({ u }) {
+   useStore();
+   const unread = db.notifications.filter((n) => n.userId === u.id && !n.read).length;
+-  const canNotify = "Notification" in window && Notification.permission === "default";
+   return (
+     <header className="topbar">
+       <button className="logo" data-action="dash" aria-label="На главную" onClick={dash}>
+@@ -31,8 +30,8 @@ export default function Topbar({ u }) {
+       <button className={"btn tb-wide " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
+       {u.role === "tutor" ? <button className={"btn tb-wide " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
+       <button className={"btn tb-wide " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
++      <button className="btn btn-ghost btn-sm tb-wide" data-action="notif-settings" onClick={openNotifSettings}><Ic name="bell" /> Уведомления</button>
+       <span className="spacer"></span>
+-      {canNotify ? <button className="btn btn-ghost btn-sm tb-wide" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /><span className="uname">Включить уведомления</span></button> : null}
+       <div className="bellwrap">
+         <button className="iconbtn" data-action="bell" aria-label="Уведомления" onClick={toggleBell}><Ic name="bell" />{unread ? <span className="badge-dot">{unread}</span> : null}</button>
+         {state.bellOpen ? <Bell u={u} /> : null}
+diff --git a/kafedra/tg.py b/kafedra/tg.py
+index 93e9dee..59d90ca 100644
+--- a/kafedra/tg.py
++++ b/kafedra/tg.py
+@@ -38,7 +38,7 @@ MODE_KEYBOARD = {"inline_keyboard": [[
+ 
+ HELP = ("Я шлю уведомления о занятиях и домашних заданиях.\n\n"
+         "Команды:\n"
+-        "/start КОД — привязаться (код — в «Настройках» на сайте Кафедры; "
++        "/start КОД — привязаться (код — в «Уведомлениях» на сайте Кафедры; "
+         "код ученика — режимы родитель/ученик, код репетитора — уведомления о сдачах ДЗ и оплате)\n"
+         "/mode — сменить режим (родитель / ученик)\n"
+         "/stop — отвязать\n"
+@@ -115,10 +115,10 @@ def _command(c, msg, chat_id, text):
+         if not arg:
+             if link:
+                 return ("Вы уже привязаны. /mode — сменить режим, /stop — отвязать, /help — справка.", None)
+-            return ("Чтобы привязаться, отправьте /start КОД — код есть в «Настройках» на сайте Кафедры.", None)
++            return ("Чтобы привязаться, отправьте /start КОД — код есть в «Уведомлениях» на сайте Кафедры.", None)
+         user = c.execute("SELECT * FROM users WHERE tg_code=?", (arg.upper(),)).fetchone()
+         if not user:
+-            return ("Код не найден. Проверьте код в «Настройках» на сайте.", None)
++            return ("Код не найден. Проверьте код в «Уведомлениях» на сайте.", None)
+         name = _tg_name(msg.get("from") or {})
+         if user["role"] == "tutor":
+             # код репетитора — фиксированный режим, без кнопок выбора
+@@ -139,7 +139,7 @@ def _command(c, msg, chat_id, text):
+         return (f"Привязано к ученику {user['name']}. Кто вы?", MODE_KEYBOARD)
+     if cmd == "/mode":
+         if not link:
+-            return ("Сначала привяжитесь: /start КОД (код — в «Настройках» на сайте).", None)
++            return ("Сначала привяжитесь: /start КОД (код — в «Уведомлениях» на сайте).", None)
+         if link["mode"] == "tutor":
+             return ("Режим репетитора фиксирован: сдачи ДЗ и остаток оплаченных занятий. /stop — отвязать.", None)
+         return ("Выберите режим:", MODE_KEYBOARD)
+diff --git a/shots/test_tg_profile.py b/shots/test_tg_profile.py
+index 0e6c8b3..4fb47a4 100644
+--- a/shots/test_tg_profile.py
++++ b/shots/test_tg_profile.py
+@@ -1,4 +1,4 @@
+-"""UI-проверка блока «Telegram-уведомления» в настройках ученика.
++"""UI-проверка блока «Telegram-уведомления» в окне «Уведомления».
+ 
+ Запуск: живой server.py (URL) + общий KAFEDRA_DB; имя бота и привязки
+ сеются прямо в БД (tg_meta/tg_links) — сеть Telegram не используется.
+@@ -32,6 +32,10 @@ async def open_settings(page):
+     await page.click('[data-action="settings"]'); await page.wait_for_timeout(400)
+ 
+ 
++async def open_notifs(page):
++    await page.click('[data-action="notif-settings"]:visible'); await page.wait_for_timeout(400)
++
++
+ async def main():
+     async with async_playwright() as p:
+         b = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
+@@ -51,7 +55,7 @@ async def main():
+         await ps.evaluate("refresh()"); await pt.evaluate("refresh()"); await ps.wait_for_timeout(500)
+ 
+         # 1. Блок виден ученику, код и ссылка на бота
+-        await open_settings(ps)
++        await open_notifs(ps)
+         print("BLOCK: visible for student:", await ps.locator(".tg-block").count() == 1)
+         code = (await api(ps, "GET", "/api/state"))["j"]["me"]["tgCode"]
+         pill = await ps.locator(".tg-block .codepill").inner_text()
+@@ -77,14 +81,16 @@ async def main():
+         print("UNLINK: row gone from UI and DB:", await rows.count() == 1 and n == 0)
+         await ps.screenshot(path="shots/48-tg-profile.png")
+ 
+-        # 5. У репетитора: блок промта + TG-блок с его кодом (бот включён)
+-        await open_settings(pt)
+-        print("TUTOR: prompt + tg blocks:", await pt.locator(".tg-block").count() == 2)
++        # 5. У репетитора: TG-блок в «Уведомлениях», блок промта — в настройках
++        await open_notifs(pt)
++        print("TUTOR: tg block:", await pt.locator(".tg-block").count() == 1)
+         tcode = (await api(pt, "GET", "/api/state"))["j"]["me"]["tgCode"]
+         tpill = await pt.locator(".tg-block .codepill").inner_text()
+         print("TUTOR: pill shows tgCode:", tcode in tpill)
+         thref = await pt.locator('[data-action="open-tg-bot"]').get_attribute("href")
+         print("TUTOR: deep link correct:", thref == f"https://t.me/kafedra_test_bot?start={tcode}")
++        await pt.keyboard.press("Escape"); await pt.reload(); await pt.wait_for_timeout(1200)
++        await open_settings(pt)
+         print("TUTOR: prompt textarea prefilled:", "Ты — помощник репетитора" in await pt.locator('.tg-block textarea').input_value())
+ 
+         print("PAGEERRORS:", errs if errs else "none")
+-- 
+2.43.0
+
