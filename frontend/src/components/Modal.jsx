@@ -912,26 +912,6 @@ function ProfileModal() {
           </div>
         </div>
       ) : null}
-      {u.tgBot ? (
-        <div className="tg-block" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 600 }}>Telegram-уведомления</div>
-          <div className="hint" style={{ margin: "6px 0 10px" }}>{u.role === "tutor"
-            ? "Откройте бота и отправьте ему код — он привяжется к вам. Репетитору приходят уведомления о сдачах ДЗ учениками и об остатке оплаченных занятий (3, 1, 0)."
-            : "Откройте бота и отправьте ему код — он привяжется к вам. Режим (родитель / ученик) выбирается кнопками в боте. Родителю приходят уведомления об оплаченных занятиях, ученику — о дедлайнах и несданных ДЗ."}</div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span className="codepill">{u.tgCode}<button type="button" data-action="copy-tg-code" aria-label="Скопировать код" onClick={() => copyCode(u.tgCode)}><Ic name="copy" /></button></span>
-            <a className="btn btn-ghost btn-sm" href={`https://t.me/${u.tgBot}?start=${u.tgCode}`} target="_blank" rel="noreferrer" data-action="open-tg-bot">Открыть бота</a>
-            <button type="button" className="btn btn-ghost btn-sm" data-action="tg-regen" onClick={tgRegenCode}>Обновить код</button>
-          </div>
-          {u.tgLinks?.length ? u.tgLinks.map((l) => (
-            <div className="row" key={l.id} style={{ marginTop: 8 }}>
-              <div className="grow"><div className="t">{l.name}</div>
-                <div className="d">{l.mode === "tutor" ? "Репетитор" : l.mode === "parent" ? "Родитель" : l.mode === "student" ? "Ученик" : "Режим не выбран"}</div></div>
-              <div className="actions"><button type="button" className="btn btn-danger btn-sm" data-action="tg-unlink" data-id={l.id} onClick={() => tgUnlink(l.id, l.name)}>Отключить</button></div>
-            </div>
-          )) : <div className="hint" style={{ marginTop: 10 }}>Привязанных чатов пока нет.</div>}
-        </div>
-      ) : null}
     </>
   );
 }

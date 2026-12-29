@@ -2,7 +2,7 @@ import React from "react";
 import { Ic } from "../icons.jsx";
 import { db, state, useStore } from "../store.js";
 import { relTime, initials } from "../utils.js";
-import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, openNotifSettings, logout } from "../actions.js";
+import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, openSettings, openNotifSettings, logout } from "../actions.js";
 
 function Bell({ u }) {
   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
@@ -21,7 +21,6 @@ function Bell({ u }) {
 export default function Topbar({ u }) {
   useStore();
   const unread = db.notifications.filter((n) => n.userId === u.id && !n.read).length;
-  const canNotify = "Notification" in window && Notification.permission === "default";
   return (
     <header className="topbar">
       <button className="logo" data-action="dash" aria-label="На главную" onClick={dash}>
@@ -31,8 +30,8 @@ export default function Topbar({ u }) {
       <button className={"btn tb-wide " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
       {u.role === "tutor" ? <button className={"btn tb-wide " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
       <button className={"btn tb-wide " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
+      <button className="btn btn-ghost btn-sm tb-wide" data-action="notif-settings" onClick={openNotifSettings}><Ic name="bell" /> Уведомления</button>
       <span className="spacer"></span>
-      {canNotify ? <button className="btn btn-ghost btn-sm tb-wide" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /><span className="uname">Включить уведомления</span></button> : null}
       <div className="bellwrap">
         <button className="iconbtn" data-action="bell" aria-label="Уведомления" onClick={toggleBell}><Ic name="bell" />{unread ? <span className="badge-dot">{unread}</span> : null}</button>
         {state.bellOpen ? <Bell u={u} /> : null}
