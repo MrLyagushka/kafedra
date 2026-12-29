@@ -4,6 +4,7 @@ import re
 
 from ..auth import check_pass, hash_pass, needs_rehash, new_session
 from ..helpers import ApiError, gen_invite_code, notify, now_ms, pub_user, uid
+from ..reminders import HOURS
 from ..state import seed_demo
 
 
@@ -92,6 +93,18 @@ def profile(ctx):
     c.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", vals)
     row = c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
     return {"ok": True, "user": pub_user(row)}
+
+
+def reminders(ctx):
+    """Пороги напоминаний о занятиях: hours — подмножество [24, 3, 1]."""
+    user = ctx.auth()
+    raw = ctx.body.get("hours")
+    if not isinstance(raw, list) or any(type(h) is not int or h not in HOURS for h in raw):
+        raise ApiError("Некорректные настройки напоминаний")
+    hours = [h for h in HOURS if h in raw]
+    ctx.c.execute("UPDATE users SET remind_hours=? WHERE id=?",
+                  (",".join(map(str, hours)), user["id"]))
+    return {"ok": True, "hours": hours}
 
 
 def tg_code_regen(ctx):

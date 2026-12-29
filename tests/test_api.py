@@ -25,6 +25,7 @@ server.py не импортируется, формат хешей пароле�
 """
 import base64
 import datetime
+import sqlite3
 import http.client
 import json
 import os
@@ -1302,27 +1303,49 @@ class TestNotifications(ApiTestCase):
     def test_read_requires_auth(self):
         self.err("POST", "/api/notifications/read", 401, {"all": True})
 
-    def test_lesson_reminder_within_24h(self):
+    def _reminders(self, token):
+        return [n for n in self.notifs(token) if n["text"].startswith("Скоро занятие")]
+
+    def _lesson_in(self, sc, minutes, topic):
+        """Урок через minutes минут, назначенный «давно» (пороги не пропущены)."""
+        t = datetime.datetime.now() + datetime.timedelta(minutes=minutes)
+        self.mk_lesson(sc, date=t.date().isoformat(), time_=t.strftime("%H:%M"), topic=topic)
+        c = sqlite3.connect(self.db_path)
+        c.execute("UPDATE lessons SET scheduled_at=0 WHERE topic=?", (topic,))
+        c.commit()
+        c.close()
+
+    def test_lesson_reminder_once_per_threshold(self):
         sc = self.scenario()
-        now = datetime.datetime.now()
-        soon = now + datetime.timedelta(hours=2)
-        past = now - datetime.timedelta(hours=2)
-        self.mk_lesson(sc, date=soon.date().isoformat(), time_=soon.strftime("%H:%M"), topic="СкороУрок")
-        self.mk_lesson(sc, date=past.date().isoformat(), time_=past.strftime("%H:%M"), topic="ПрошедшийУрок")
-        # /api/state запускает run_reminders
-        stud_state = self.state(sc.student)
-        self.assertTrue(self.has_notif(sc.student, kind="lesson", startswith="Напоминание:"))
-        self.assertTrue(any("СкороУрок" in n["text"] for n in stud_state["db"]["notifications"]
-                            if n["text"].startswith("Напоминание:")))
-        self.assertTrue(self.has_notif(sc.tutor, kind="lesson", contains="Скоро занятие"))
-        lessons = stud_state["db"]["lessons"]
-        self.assertTrue(self.find(lessons, topic="СкороУрок")["reminded"])
-        self.assertFalse(self.find(lessons, topic="ПрошедшийУрок")["reminded"])
-        # повторный state не дублирует напоминание
-        n_before = len([n for n in self.notifs(sc.student) if n["text"].startswith("Напоминание:")])
+        self._lesson_in(sc, 150, "СкороУрок")
+        self._lesson_in(sc, -120, "ПрошедшийУрок")
+        st = self.state(sc.student)
+        for token in (sc.student, sc.tutor):
+            texts = [n["text"] for n in self._reminders(token)]
+            self.assertEqual(len(texts), 1)
+            self.assertIn("через 3 часа", texts[0])
+        self.assertTrue(self.find(st["db"]["lessons"], topic="СкороУрок")["reminded"])
+        self.assertFalse(self.find(st["db"]["lessons"], topic="ПрошедшийУрок")["reminded"])
         self.state(sc.student)
-        n_after = len([n for n in self.notifs(sc.student) if n["text"].startswith("Напоминание:")])
-        self.assertEqual(n_before, n_after)
+        self.assertEqual(len(self._reminders(sc.student)), 1)
+
+    def test_passed_threshold_skipped_for_new_lesson(self):
+        sc = self.scenario()
+        t = datetime.datetime.now() + datetime.timedelta(hours=2)
+        self.mk_lesson(sc, date=t.date().isoformat(), time_=t.strftime("%H:%M"), topic="Поздний")
+        self.state(sc.student)
+        self.assertEqual(self._reminders(sc.student), [])
+
+    def test_reminder_settings(self):
+        sc = self.scenario()
+        self.assertEqual(self.me(sc.student)["remindHours"], [3, 1])
+        self.ok("POST", "/api/reminders", {"hours": []}, sc.student)
+        self.assertEqual(self.me(sc.student)["remindHours"], [])
+        self._lesson_in(sc, 40, "Тихий")
+        self.state(sc.student)
+        self.assertEqual(self._reminders(sc.student), [])
+        self.assertEqual(len(self._reminders(sc.tutor)), 1)
+        self.err("POST", "/api/reminders", 400, {"hours": [5]}, sc.student)
 
     def test_far_lesson_not_reminded(self):
         sc = self.scenario()
@@ -1330,7 +1353,7 @@ class TestNotifications(ApiTestCase):
         st = self.state(sc.student)
         self.assertFalse(self.find(st["db"]["lessons"], topic="Далёкое")["reminded"])
         self.assertFalse(any("Далёкое" in n["text"] for n in st["db"]["notifications"]
-                             if n["text"].startswith("Напоминание:")))
+                             if n["text"].startswith("Скоро занятие")))
 
 
 # ---------------------------------------------------------------------------

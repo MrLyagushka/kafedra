@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import config
+from . import config, reminders
 from .db import conn
 from .helpers import fmt_dt, now_ms, remaining_paid, uid
 
@@ -166,8 +166,8 @@ def _mode_callback(c, cb):
         text = ("Режим: Родитель. Сообщу, когда останется 1 оплаченное занятие "
                 "и когда оплаченные занятия закончатся.")
     else:
-        text = ("Режим: Ученик. Сообщу о дедлайнах ДЗ (за 24 часа) "
-                "и о несданных ДЗ (ежедневно в 12:00).")
+        text = ("Режим: Ученик. Сообщу о дедлайнах ДЗ (за 24 часа), "
+                "о несданных ДЗ (ежедневно в 12:00) и о скорых занятиях.")
     return (text, (cb.get("message") or {}).get("message_id"))
 
 
@@ -317,6 +317,17 @@ def _tutor_events(c, token, link, tutor):
             _mark(c, key)
 
 
+def _lesson_events(c, token, chats, now):
+    """«Скоро занятие» ученику и репетитору; родителям не шлётся."""
+    for l, _course, user_id, hours, text in reminders.due(c, now):
+        for link in chats:
+            if link["student_id"] != user_id or link["mode"] not in ("student", "tutor"):
+                continue
+            key = f"remind:{link['chat_id']}:{l['id']}:{l['date']}T{l['time']}:{hours}"
+            if not _sent(c, key) and _try_send(c, token, link["chat_id"], text + _site_link()):
+                _mark(c, key)
+
+
 def run_tg_events(c, token, now=None):
     """Один тик таймера: события по всем привязанным чатам с режимом."""
     now = now or datetime.datetime.now()
@@ -330,6 +341,7 @@ def run_tg_events(c, token, now=None):
             _parent_events(c, token, link, user)
         else:
             _student_events(c, token, link, user, now)
+    _lesson_events(c, token, c.execute("SELECT * FROM tg_links WHERE mode IS NOT NULL").fetchall(), now)
     c.execute("DELETE FROM tg_sent WHERE sent_at<?", (now_ms() - SENT_TTL_MS,))
 
 

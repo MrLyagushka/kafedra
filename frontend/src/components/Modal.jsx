@@ -8,7 +8,7 @@ import {
 import {
   SUBJECTS, WD_FULL, FEATURES, plural, fmtDate, fmtDateShort, fmtDT, dstr, addDays, initials, answersMatch, readFiles,
 } from "../utils.js";
-import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink, enableNotifs } from "../actions.js";
+import { featureStart, editLesson, delLesson, setLessonStatus, assignStudent, editCourse, deleteCourse, hwDelete, copyCode, tgRegenCode, tgUnlink, enableNotifs, setReminder } from "../actions.js";
 import { ModalHead, FileChip, FileDown, Empty } from "./common.jsx";
 import { HistoryBlock } from "./Course.jsx";
 
@@ -942,6 +942,7 @@ function TgBlock({ u }) {
 
 /* ---------- уведомления: браузер и Telegram ---------- */
 function NotifModal() {
+  useStore();
   const u = me();
   if (!u) return null;
   const perm = "Notification" in window ? Notification.permission : null;
@@ -954,6 +955,19 @@ function NotifModal() {
         : perm === "default" ? "Выключены."
         : "Этот браузер не поддерживает уведомления."}</div>
       {perm === "default" ? <button type="button" className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
+      <div style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 600 }}>Напоминания о занятиях</div>
+        <div className="hint" style={{ margin: "6px 0 10px" }}>«Скоро занятие» — на сайте и в Telegram.</div>
+        <div className="wdpick">{[[24, "За 24 часа"], [3, "За 3 часа"], [1, "За 1 час"]].map(([h, label]) => {
+          const on = !!u.remindHours?.includes(h);
+          return (
+            <label className={"wdrow" + (on ? " on" : "")} key={h}>
+              <input type="checkbox" data-hours={h} checked={on} onChange={(e) => setReminder(h, e.target.checked)} />
+              <span>{label}</span>
+            </label>
+          );
+        })}</div>
+      </div>
       {u.tgBot ? <TgBlock u={u} /> : null}
     </>
   );

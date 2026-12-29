@@ -225,36 +225,6 @@ def fmt_dt(date_s, time_s):
     return f"{d.day} {months[d.month - 1]} в {time_s}"
 
 
-def run_reminders(c):
-    now = datetime.datetime.now()
-    rows = c.execute("SELECT * FROM lessons WHERE reminded=0").fetchall()
-    for l in rows:
-        try:
-            t = datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}:00")
-        except ValueError:
-            continue
-        delta = (t - now).total_seconds()
-        if 0 < delta <= 86400:
-            c.execute("UPDATE lessons SET reminded=1 WHERE id=?", (l["id"],))
-            course = c.execute("SELECT * FROM courses WHERE id=?", (l["course_id"],)).fetchone()
-            if not course or course["archived"]:
-                continue
-            sids = [r["student_id"] for r in c.execute(
-                "SELECT student_id FROM lesson_students WHERE lesson_id=?", (l["id"],))]
-            when = fmt_dt(l["date"], l["time"])
-            link = {"courseId": course["id"], "tab": "schedule"}
-            for sid in sids:
-                notify(c, sid,
-                       f"Напоминание: занятие «{l['topic']}» по курсу «{course['title']}» — {when}.",
-                       "lesson", link)
-            names = ", ".join(r["name"] for r in c.execute(
-                f"SELECT name FROM users WHERE id IN ({','.join('?' * len(sids))})", sids)) if sids else ""
-            word = "учеником" if len(sids) <= 1 else "учениками"
-            notify(c, course["tutor_id"],
-                   f"Скоро занятие с {word} {names}: «{l['topic']}», {when}.",
-                   "lesson", link)
-
-
 def run_lesson_hw(c):
     """Авто-выдача ДЗ, привязанных к уроку, при начале урока.
 

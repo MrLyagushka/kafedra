@@ -203,6 +203,21 @@ class TgFake:
 
 class TestTgBot(unittest.TestCase):
 
+    def test_lesson_reminder_to_student_and_tutor_only(self):
+        lid = uid()
+        self.c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic)"
+                       " VALUES(?,?,?,'2030-05-10','15:00',60,'Дроби')",
+                       (lid, self.course, self.student))
+        self.c.execute("INSERT INTO lesson_students VALUES(?,?)", (lid, self.student))
+        self._chat(1, "student")
+        self._chat(2, "parent")
+        self._chat(3, "tutor", student=self.tutor)
+        for _ in range(2):  # второй тик не дублирует
+            tg.run_tg_events(self.c, "t", datetime.datetime(2030, 5, 10, 12, 30))
+        sent = self.c.execute("SELECT key FROM tg_sent WHERE key LIKE 'remind:%'").fetchall()
+        self.assertEqual(sorted(r["key"].split(":")[1] for r in sent), ["1", "3"])
+
+
     def setUp(self):
         fd, self.db_path = tempfile.mkstemp(suffix=".db", prefix="kafedra_tg_test_")
         os.close(fd)

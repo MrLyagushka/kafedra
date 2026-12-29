@@ -14,7 +14,7 @@ import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from kafedra import handlers, ratelimit, static, tg
+from kafedra import handlers, ratelimit, reminders, static, tg
 from kafedra.config import DB_PATH
 from kafedra.context import Ctx
 from kafedra.db import conn, init_db
@@ -124,6 +124,7 @@ def main():
     host = args.host if args.host is not None else (os.environ.get("KAFEDRA_HOST") or "127.0.0.1")
     init_db()
     tg.start()
+    reminders.start()
     srv = ThreadingHTTPServer((host, port), Handler)
     print(f"Кафедра: http://{host}:{port} (база: {DB_PATH})")
     srv.serve_forever()
