@@ -71,6 +71,7 @@ function CourseDeleteModal({ courseId }) {
 
 /* ---------- LESSON (new) ---------- */
 function LessonModal({ courseId, presetStudent, date, time }) {
+  const [silent, setSilent] = useState(false);
   /* courseId = null — из календаря при «Все курсы»: ученики сгруппированы по курсам */
   const groups = (courseId ? [courseById(courseId)] : myCourses(me()))
     .filter(Boolean)
@@ -108,7 +109,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
         if (!weekdays.length) { toast("Выберите хотя бы один день недели", true); return; }
         series = { weekdays, count: parseInt(get("count"), 10) || 4, until: get("until") || null, topics: get("topics").split("\n").map((s) => s.trim()).filter(Boolean) };
       }
-      const j = await api("/api/lessons", { courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
+      const j = await api("/api/lessons", { silent, courseId: picked.c.id, studentIds, date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), series, files });
       closeModal(); await refresh(); toast(j.count > 1 ? `Назначена серия: ${j.count} занятий` : "Занятие назначено");
     } catch (err) { toast(err.message, true); }
   }
@@ -165,6 +166,7 @@ function LessonModal({ courseId, presetStudent, date, time }) {
           <div className="hint">Темы циклически чередуются из списка по всем занятиям серии.</div>
         </div>
         <div className="field"><label>Конспект (до 5 файлов, 10 МБ каждый)</label><div className="fielddrop"><input id="l-files" type="file" multiple ref={filesRef} /></div><div className="hint">Материалы занятия — увидят все отмеченные ученики.</div></div>
+        <SilentCheck checked={silent} onChange={setSilent} label="Тихое создание — не уведомлять о назначении" />
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="cal" /> Назначить</button></div>
       </form>
     </>
@@ -174,14 +176,23 @@ function LessonModal({ courseId, presetStudent, date, time }) {
 /* ---------- отметки занятия: «Отменено» / «Перенесено» ---------- */
 export const lessonStatusLabel = (st) => st === "cancelled" ? "Отменено" : st === "rescheduled" ? "Перенесено" : null;
 
-function LessonStatusControls({ l }) {
+function SilentCheck({ checked, onChange, label }) {
+  return (
+    <label className={"wdrow" + (checked ? " on" : "")} style={{ marginTop: 10 }}>
+      <input type="checkbox" data-action="silent" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function LessonStatusControls({ l, silent }) {
   return (
     <div className="field lesson-status-field">
       <span className="hint">Отметка о занятии — видна ученику в расписании и календаре</span>
       <div className="lesson-status-btns">
-        <button type="button" className={"btn btn-sm " + (l.status === "cancelled" ? "btn-danger" : "btn-ghost")} data-action="lesson-status" data-status="cancelled" data-id={l.id} onClick={() => setLessonStatus(l.id, "cancelled")}>Отменено</button>
-        <button type="button" className={"btn btn-sm " + (l.status === "rescheduled" ? "btn-blue" : "btn-ghost")} data-action="lesson-status" data-status="rescheduled" data-id={l.id} onClick={() => setLessonStatus(l.id, "rescheduled")}>Перенесено</button>
-        {l.status ? <button type="button" className="btn btn-ghost btn-sm" data-action="lesson-status" data-status="" data-id={l.id} onClick={() => setLessonStatus(l.id, null)}>Снять отметку</button> : null}
+        <button type="button" className={"btn btn-sm " + (l.status === "cancelled" ? "btn-danger" : "btn-ghost")} data-action="lesson-status" data-status="cancelled" data-id={l.id} onClick={() => setLessonStatus(l.id, "cancelled", silent)}>Отменено</button>
+        <button type="button" className={"btn btn-sm " + (l.status === "rescheduled" ? "btn-blue" : "btn-ghost")} data-action="lesson-status" data-status="rescheduled" data-id={l.id} onClick={() => setLessonStatus(l.id, "rescheduled", silent)}>Перенесено</button>
+        {l.status ? <button type="button" className="btn btn-ghost btn-sm" data-action="lesson-status" data-status="" data-id={l.id} onClick={() => setLessonStatus(l.id, null, silent)}>Снять отметку</button> : null}
       </div>
     </div>
   );
@@ -189,6 +200,7 @@ function LessonStatusControls({ l }) {
 
 /* ---------- LESSON view ---------- */
 function LessonViewModal({ lessonId }) {
+  const [silent, setSilent] = useState(false);
   const l = db.lessons.find((x) => x.id === lessonId);
   if (!l) return null;
   const c = courseById(l.courseId), studs = lessonStudents(l);
@@ -205,10 +217,11 @@ function LessonViewModal({ lessonId }) {
           {chain.length ? <span className="status st-wait">серия: {l.seriesIdx + 1} из {chain.length}</span> : null}</div>
         <div className="gmeta" style={{ marginTop: 8 }}>{c?.subject || ""} · {studs.length > 1 ? "ученики" : "ученик"}: {studs.map((s) => s.name).join(", ") || "—"}</div>
       </div>
-      {isTutor ? <LessonStatusControls l={l} /> : null}
+      {isTutor ? <LessonStatusControls l={l} silent={silent} /> : null}
+      {isTutor ? <SilentCheck checked={silent} onChange={setSilent} label="Тихое изменение — не уведомлять об отметке и отмене" /> : null}
       <div className="modal-actions">
         {isTutor ? <button className="btn btn-ghost" data-action="edit-lesson" data-id={l.id} onClick={() => editLesson(l.id)}><Ic name="cal" /> Изменить</button> : null}
-        {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id)}><Ic name="trash" /> Отменить занятие</button> : null}
+        {isTutor && !past ? <button className="btn btn-danger" data-action="del-lesson" data-id={l.id} onClick={() => delLesson(l.id, silent)}><Ic name="trash" /> Отменить занятие</button> : null}
         <button className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Закрыть</button>
       </div>
     </>
@@ -217,6 +230,7 @@ function LessonViewModal({ lessonId }) {
 
 /* ---------- LESSON edit ---------- */
 function LessonEditModal({ lessonId }) {
+  const [silent, setSilent] = useState(false);
   const l = db.lessons.find((x) => x.id === lessonId);
   const studs = enrolled(l?.courseId);
   const [sel, setSel] = useState(() => new Set(lessonStudentIds(l || {}).filter((id) => studs.some((s) => s.id === id))));
@@ -236,7 +250,7 @@ function LessonEditModal({ lessonId }) {
     try {
       const files = await readFiles(filesRef.current);
       if (files.length > 5) { toast("Не больше 5 файлов конспекта", true); return; }
-      const j = await api("/api/lessons/edit", { id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one", studentIds, files });
+      const j = await api("/api/lessons/edit", { silent, id: get("id"), date: get("date"), time: get("time"), duration: get("duration"), topic: get("topic"), scope: get("scope") || "one", studentIds, files });
       closeModal(); await refresh(); toast(j.count > 1 ? `Изменено занятий в цепочке: ${j.count}` : "Занятие изменено");
     } catch (err) { toast(err.message, true); }
   }
@@ -269,7 +283,8 @@ function LessonEditModal({ lessonId }) {
         ) : null}
         {l.files?.length ? <div className="field"><label>Прикреплённый конспект</label><div className="filelist">{l.files.map((f) => <FileDown f={f} key={f.id} />)}</div></div> : null}
         <div className="field"><label>Добавить файлы конспекта (до 5, 10 МБ каждый)</label><div className="fielddrop"><input id="le-files" type="file" multiple ref={filesRef} /></div><div className="hint">Новые файлы добавятся к уже прикреплённым.</div></div>
-        <LessonStatusControls l={l} />
+        <LessonStatusControls l={l} silent={silent} />
+        <SilentCheck checked={silent} onChange={setSilent} label="Тихое изменение — не уведомлять об изменениях" />
         <div className="modal-actions"><button type="button" className="btn btn-ghost" data-action="close-modal" onClick={closeModal}>Отмена</button><button className="btn btn-gold" type="submit"><Ic name="check" /> Сохранить</button></div>
       </form>
     </>

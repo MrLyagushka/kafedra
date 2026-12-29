@@ -121,14 +121,14 @@ export async function tgUnlink(linkId, name) {
   catch (err) { toast(err.message, true); }
 }
 
-export async function delLesson(id) {
-  try { await api("/api/lessons/" + id, null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
+export async function delLesson(id, silent) {
+  try { await api("/api/lessons/" + id + (silent ? "?silent=1" : ""), null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
   catch (err) { toast(err.message, true); }
 }
 
-export async function setLessonStatus(id, status) {
+export async function setLessonStatus(id, status, silent) {
   try {
-    await api("/api/lessons/status", { id, status: status || null });
+    await api("/api/lessons/status", { id, status: status || null, silent: !!silent });
     await refresh();
     toast(status === "cancelled" ? "Занятие отмечено: отменено"
       : status === "rescheduled" ? "Занятие отмечено: перенесено" : "Отметка снята");

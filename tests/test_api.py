@@ -1336,6 +1336,18 @@ class TestNotifications(ApiTestCase):
         self.state(sc.student)
         self.assertEqual(self._reminders(sc.student), [])
 
+    def test_silent_create_edit_status_delete(self):
+        sc = self.scenario()
+        before = len(self.notifs(sc.student))
+        day = _future_date(5)
+        lid = self.ok("POST", "/api/lessons", {"courseId": sc.course, "studentId": sc.student_id,
+                      "date": day, "time": "10:00", "topic": "Тсс", "silent": True}, sc.tutor)["id"]
+        self.ok("POST", "/api/lessons/edit", {"id": lid, "date": day, "time": "11:00",
+                "topic": "Тсс", "silent": True}, sc.tutor)
+        self.ok("POST", "/api/lessons/status", {"id": lid, "status": "cancelled", "silent": True}, sc.tutor)
+        self.ok("DELETE", f"/api/lessons/{lid}?silent=1", token=sc.tutor)
+        self.assertEqual(len(self.notifs(sc.student)), before)
+
     def test_reminder_settings(self):
         sc = self.scenario()
         self.assertEqual(self.me(sc.student)["remindHours"], [3, 1])

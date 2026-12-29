@@ -97,7 +97,7 @@ def create_lessons(ctx):
     if not made:
         raise ApiError("Серия не содержит занятий — проверьте дни недели и дату окончания")
     link = {"courseId": course["id"], "tab": "schedule"}
-    for sid in sids:
+    for sid in ([] if b.get("silent") is True else sids):
         if len(made) == 1:
             notify(c, sid, f"Назначено занятие по курсу «{course['title']}»: «{made[0][3]}» — {fmt_dt(made[0][1], made[0][2])}.", "lesson", link)
         else:
@@ -136,7 +136,7 @@ def edit_lesson(ctx):
         save_files(c, "lesson", r["id"], user["id"], b.get("files"))
     link = {"courseId": course["id"], "tab": "schedule"}
     audience = sids if sids is not None else _participants(c, l["id"])
-    for sid in audience:
+    for sid in ([] if b.get("silent") is True else audience):
         if len(targets) == 1:
             notify(c, sid, f"Занятие по курсу «{course['title']}» перенесено: «{topic}» — {fmt_dt(date, tm)}.", "lesson", link)
         else:
@@ -161,7 +161,7 @@ def set_status(ctx):
         c.execute("UPDATE lessons SET scheduled_at=? WHERE id=?", (now_ms(), l["id"]))
     link = {"courseId": course["id"], "tab": "schedule"}
     label = {"cancelled": "отменено", "rescheduled": "перенесено"}.get(status)
-    for sid in _participants(c, l["id"]):
+    for sid in ([] if b.get("silent") is True else _participants(c, l["id"])):
         if label:
             notify(c, sid,
                    f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отмечено: {label}.",
@@ -186,7 +186,8 @@ def delete_lesson(ctx):
     delete_file_rows(c, fids)
     c.execute("DELETE FROM lesson_students WHERE lesson_id=?", (l["id"],))
     c.execute("DELETE FROM lessons WHERE id=?", (l["id"],))
-    for sid in sids:
+    # у DELETE нет тела — флаг «тихо» приходит в query (?silent=1)
+    for sid in ([] if ctx.query.get("silent") == ["1"] else sids):
         notify(c, sid,
                f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отменено.",
                "lesson", {"courseId": course["id"], "tab": "schedule"})
