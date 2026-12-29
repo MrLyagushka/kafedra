@@ -207,7 +207,9 @@ function LessonEditModal({ lessonId }) {
   if (!durs.includes(l.duration)) durs.push(l.duration);
   async function onSubmit(e) {
     e.preventDefault();
-    const get = (k) => String(new FormData(e.currentTarget).get(k) || "").trim();
+    /* currentTarget обнуляется после первого await — запоминаем форму сразу */
+    const f = e.currentTarget;
+    const get = (k) => String(new FormData(f).get(k) || "").trim();
     const studentIds = studs.filter((s) => sel.has(s.id)).map((s) => s.id);
     if (!studentIds.length) { toast("Выберите хотя бы одного ученика", true); return; }
     try {
