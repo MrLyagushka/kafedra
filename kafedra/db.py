@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS lessons(
   date TEXT NOT NULL, time TEXT NOT NULL, duration INTEGER NOT NULL,
   topic TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0,
   series_id TEXT, series_idx INTEGER NOT NULL DEFAULT 0, status TEXT);
+CREATE TABLE IF NOT EXISTS lesson_reminders(
+  lesson_id TEXT NOT NULL, user_id TEXT NOT NULL, hours INTEGER NOT NULL,
+  starts TEXT NOT NULL, sent_at INTEGER NOT NULL,
+  UNIQUE(lesson_id, user_id, hours, starts));
 CREATE TABLE IF NOT EXISTS lesson_students(
   lesson_id TEXT NOT NULL, student_id TEXT NOT NULL,
   UNIQUE(lesson_id, student_id));
@@ -164,6 +168,15 @@ def init_db(db_path=None):
         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "hw_prompt" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN hw_prompt TEXT")
+        # пороги напоминаний о занятиях (NULL = по умолчанию)
+        ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        if "remind_hours" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN remind_hours TEXT")
+        # когда назначено/перенесено: пороги раньше этого момента не шлются
+        lcols = [r[1] for r in c.execute("PRAGMA table_info(lessons)")]
+        if "scheduled_at" not in lcols:
+            c.execute("ALTER TABLE lessons ADD COLUMN scheduled_at INTEGER NOT NULL DEFAULT 0")
+            c.execute("UPDATE lessons SET scheduled_at=?", (now_ms(),))
         # код репетитора для привязки учеников; старым репетиторам — генерируем
         ucols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "tutor_code" not in ucols:

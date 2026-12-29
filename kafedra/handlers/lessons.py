@@ -2,7 +2,7 @@
 import datetime
 
 from ..helpers import (ApiError, course_or_404, delete_file_rows, enrolled,
-                       fmt_dt, notify, save_files, to_int, uid, valid_date,
+                       fmt_dt, notify, now_ms, save_files, to_int, uid, valid_date,
                        valid_time)
 
 
@@ -88,8 +88,8 @@ def create_lessons(ctx):
             tp = topics[len(made) % len(topics)] if topics else topic
             lid = uid()
             # lessons.student_id — dormant (NOT NULL): первый ученик группы
-            c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded,series_id,series_idx) VALUES(?,?,?,?,?,?,?,0,?,?)",
-                      (lid, course["id"], sids[0], d.isoformat(), t, duration, tp, series_id, len(made)))
+            c.execute("INSERT INTO lessons(id,course_id,student_id,date,time,duration,topic,reminded,series_id,series_idx,scheduled_at) VALUES(?,?,?,?,?,?,?,0,?,?,?)",
+                      (lid, course["id"], sids[0], d.isoformat(), t, duration, tp, series_id, len(made), now_ms()))
             _set_participants(c, lid, sids)
             save_files(c, "lesson", lid, user["id"], b.get("files"))
             made.append((lid, d.isoformat(), t, tp))
@@ -97,7 +97,7 @@ def create_lessons(ctx):
     if not made:
         raise ApiError("Серия не содержит занятий — проверьте дни недели и дату окончания")
     link = {"courseId": course["id"], "tab": "schedule"}
-    for sid in sids:
+    for sid in ([] if b.get("silent") is True else sids):
         if len(made) == 1:
             notify(c, sid, f"Назначено занятие по курсу «{course['title']}»: «{made[0][3]}» — {fmt_dt(made[0][1], made[0][2])}.", "lesson", link)
         else:
@@ -126,15 +126,17 @@ def edit_lesson(ctx):
              - datetime.datetime.fromisoformat(f"{l['date']}T{l['time']}"))
     for r in targets:
         nd = datetime.datetime.fromisoformat(f"{r['date']}T{r['time']}") + delta
-        c.execute("UPDATE lessons SET date=?, time=?, duration=?, topic=?, reminded=0 WHERE id=?",
+        c.execute("UPDATE lessons SET date=?, time=?, duration=?, topic=? WHERE id=?",
                   (nd.date().isoformat(), nd.strftime("%H:%M"), dur, topic, r["id"]))
+        if delta:  # перенос по времени — напоминания считаются заново
+            c.execute("UPDATE lessons SET reminded=0, scheduled_at=? WHERE id=?", (now_ms(), r["id"]))
         if sids is not None:
             _set_participants(c, r["id"], sids)
         # edit ДОБАВЛЯЕТ файлы конспекта (лимит общий с существующими)
         save_files(c, "lesson", r["id"], user["id"], b.get("files"))
     link = {"courseId": course["id"], "tab": "schedule"}
     audience = sids if sids is not None else _participants(c, l["id"])
-    for sid in audience:
+    for sid in ([] if b.get("silent") is True else audience):
         if len(targets) == 1:
             notify(c, sid, f"Занятие по курсу «{course['title']}» перенесено: «{topic}» — {fmt_dt(date, tm)}.", "lesson", link)
         else:
@@ -155,9 +157,11 @@ def set_status(ctx):
     if status not in (None, "cancelled", "rescheduled"):
         raise ApiError("Некорректный статус занятия", 400)
     c.execute("UPDATE lessons SET status=? WHERE id=?", (status, l["id"]))
+    if status is None and l["status"]:
+        c.execute("UPDATE lessons SET scheduled_at=? WHERE id=?", (now_ms(), l["id"]))
     link = {"courseId": course["id"], "tab": "schedule"}
     label = {"cancelled": "отменено", "rescheduled": "перенесено"}.get(status)
-    for sid in _participants(c, l["id"]):
+    for sid in ([] if b.get("silent") is True else _participants(c, l["id"])):
         if label:
             notify(c, sid,
                    f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отмечено: {label}.",
@@ -182,7 +186,8 @@ def delete_lesson(ctx):
     delete_file_rows(c, fids)
     c.execute("DELETE FROM lesson_students WHERE lesson_id=?", (l["id"],))
     c.execute("DELETE FROM lessons WHERE id=?", (l["id"],))
-    for sid in sids:
+    # у DELETE нет тела — флаг «тихо» приходит в query (?silent=1)
+    for sid in ([] if ctx.query.get("silent") == ["1"] else sids):
         notify(c, sid,
                f"Занятие «{l['topic']}» ({fmt_dt(l['date'], l['time'])}) по курсу «{course['title']}» отменено.",
                "lesson", {"courseId": course["id"], "tab": "schedule"})

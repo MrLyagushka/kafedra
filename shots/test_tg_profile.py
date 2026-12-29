@@ -1,4 +1,4 @@
-"""UI-проверка блока «Telegram-уведомления» в настройках ученика.
+"""UI-проверка блока «Telegram-уведомления» в окне «Уведомления».
 
 Запуск: живой server.py (URL) + общий KAFEDRA_DB; имя бота и привязки
 сеются прямо в БД (tg_meta/tg_links) — сеть Telegram не используется.
@@ -32,6 +32,10 @@ async def open_settings(page):
     await page.click('[data-action="settings"]'); await page.wait_for_timeout(400)
 
 
+async def open_notifs(page):
+    await page.click('[data-action="notif-settings"]:visible'); await page.wait_for_timeout(400)
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
@@ -51,7 +55,7 @@ async def main():
         await ps.evaluate("refresh()"); await pt.evaluate("refresh()"); await ps.wait_for_timeout(500)
 
         # 1. Блок виден ученику, код и ссылка на бота
-        await open_settings(ps)
+        await open_notifs(ps)
         print("BLOCK: visible for student:", await ps.locator(".tg-block").count() == 1)
         code = (await api(ps, "GET", "/api/state"))["j"]["me"]["tgCode"]
         pill = await ps.locator(".tg-block .codepill").inner_text()
@@ -77,14 +81,16 @@ async def main():
         print("UNLINK: row gone from UI and DB:", await rows.count() == 1 and n == 0)
         await ps.screenshot(path="shots/48-tg-profile.png")
 
-        # 5. У репетитора: блок промта + TG-блок с его кодом (бот включён)
-        await open_settings(pt)
-        print("TUTOR: prompt + tg blocks:", await pt.locator(".tg-block").count() == 2)
+        # 5. У репетитора: TG-блок в «Уведомлениях», блок промта — в настройках
+        await open_notifs(pt)
+        print("TUTOR: tg block:", await pt.locator(".tg-block").count() == 1)
         tcode = (await api(pt, "GET", "/api/state"))["j"]["me"]["tgCode"]
         tpill = await pt.locator(".tg-block .codepill").inner_text()
         print("TUTOR: pill shows tgCode:", tcode in tpill)
         thref = await pt.locator('[data-action="open-tg-bot"]').get_attribute("href")
         print("TUTOR: deep link correct:", thref == f"https://t.me/kafedra_test_bot?start={tcode}")
+        await pt.keyboard.press("Escape"); await pt.reload(); await pt.wait_for_timeout(1200)
+        await open_settings(pt)
         print("TUTOR: prompt textarea prefilled:", "Ты — помощник репетитора" in await pt.locator('.tg-block textarea').input_value())
 
         print("PAGEERRORS:", errs if errs else "none")

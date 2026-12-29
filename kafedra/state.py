@@ -7,7 +7,8 @@ from . import config
 from .auth import hash_pass
 from .helpers import (file_meta, gen_invite_code, notify, now_ms, pub_user,
                       remaining_paid, run_lesson_hw, run_paid_alerts,
-                      run_reminders, sub_versions, uid)
+                      sub_versions, uid)
+from .reminders import run_reminders, user_hours
 
 
 def state(c, user):
@@ -128,6 +129,7 @@ def state(c, user):
         tg_code = gen_invite_code(c)
         c.execute("UPDATE users SET tg_code=? WHERE id=?", (tg_code, me))
     me_pub["tgCode"] = tg_code
+    me_pub["remindHours"] = list(user_hours(user))
     bot = c.execute("SELECT value FROM tg_meta WHERE key='username'").fetchone()
     me_pub["tgBot"] = bot["value"] if bot else None
     me_pub["tgLinks"] = [

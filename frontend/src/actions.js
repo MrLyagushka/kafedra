@@ -38,6 +38,15 @@ export function openCourse(id) {
 export const setTab = (t) => { state.tab = t; emit(); };
 export const toggleBell = () => { state.bellOpen = !state.bellOpen; state.menuOpen = false; emit(); };
 export const toggleMenu = () => { state.menuOpen = !state.menuOpen; state.bellOpen = false; emit(); };
+export async function setReminder(hours, on) {
+  const set = new Set(me().remindHours);
+  on ? set.add(hours) : set.delete(hours);
+  try {
+    await api("/api/reminders", { hours: [...set] });
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+}
+export const openNotifSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("notif-settings"); };
 export const openSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("profile"); };
 
 export async function readAll() {
@@ -112,14 +121,14 @@ export async function tgUnlink(linkId, name) {
   catch (err) { toast(err.message, true); }
 }
 
-export async function delLesson(id) {
-  try { await api("/api/lessons/" + id, null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
+export async function delLesson(id, silent) {
+  try { await api("/api/lessons/" + id + (silent ? "?silent=1" : ""), null, "DELETE"); closeModal(); await refresh(); toast("Занятие отменено"); }
   catch (err) { toast(err.message, true); }
 }
 
-export async function setLessonStatus(id, status) {
+export async function setLessonStatus(id, status, silent) {
   try {
-    await api("/api/lessons/status", { id, status: status || null });
+    await api("/api/lessons/status", { id, status: status || null, silent: !!silent });
     await refresh();
     toast(status === "cancelled" ? "Занятие отмечено: отменено"
       : status === "rescheduled" ? "Занятие отмечено: перенесено" : "Отметка снята");
@@ -177,9 +186,13 @@ export function calSlot(date, time) {
   const u = me();
   if (u?.role !== "tutor") return;
   const courses = myCourses(u);
-  const c = courseById(state.calCourse !== "all" ? state.calCourse : courses[0]?.id);
-  if (!c) { toast("Сначала создайте курс", true); return; }
-  openLessonModal(c, state.calStudent !== "all" ? state.calStudent : null, date, time);
+  if (!courses.length) { toast("Сначала создайте курс", true); return; }
+  const preset = state.calStudent !== "all" ? state.calStudent : null;
+  const c = state.calCourse !== "all" ? courseById(state.calCourse) : null;
+  if (c) { openLessonModal(c, preset, date, time); return; }
+  /* «Все курсы»: форма показывает учеников всех курсов, курс определяется выбором */
+  if (!courses.some((x) => enrolled(x.id).length)) { toast("Сначала подключите учеников к курсу", true); return; }
+  openModal("lesson", { courseId: null, presetStudent: preset, date, time });
 }
 
 export async function downloadFile(id, name) {

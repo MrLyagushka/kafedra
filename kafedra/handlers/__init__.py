@@ -15,6 +15,7 @@ ROUTES = {
     ("POST", "/api/profile"): auth.profile,
     ("POST", "/api/tg-code-regen"): auth.tg_code_regen,
     ("POST", "/api/tg-unlink"): auth.tg_unlink,
+    ("POST", "/api/reminders"): auth.reminders,
     ("POST", "/api/demo"): auth.demo,
     ("POST", "/api/migrate"): auth.migrate,
     ("GET", "/api/state"): state.get_state,

@@ -111,6 +111,7 @@ svg{display:block}
 .userchip{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
 .avatar{width:32px;height:32px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);
   display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--gold);flex:none}
+.wdrow.off{opacity:.4;cursor:not-allowed}
 /* бургер-меню шапки: на узких экранах вторичные кнопки (.tb-wide) уезжают в .topmenu */
 .tb-menuwrap{position:relative}
 .tb-burger{display:none}
