@@ -2,7 +2,7 @@ import React from "react";
 import { Ic } from "../icons.jsx";
 import { db, state, useStore } from "../store.js";
 import { relTime, initials } from "../utils.js";
-import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, logout } from "../actions.js";
+import { dash, openCalendar, openStudents, toggleBell, toggleMenu, readAll, openNotif, enableNotifs, openSettings, openNotifSettings, logout } from "../actions.js";
 
 function Bell({ u }) {
   const list = db.notifications.filter((n) => n.userId === u.id).slice(0, 30);
@@ -48,7 +48,7 @@ export default function Topbar({ u }) {
             <button className={"btn " + (state.view === "calendar" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="calendar" onClick={openCalendar}><Ic name="cal" /> Календарь</button>
             {u.role === "tutor" ? <button className={"btn " + (state.view === "students" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="students" onClick={openStudents}><Ic name="users" /> Ученики</button> : null}
             <button className={"btn " + (state.view === "dash" ? "btn-gold" : "btn-ghost") + " btn-sm"} data-action="dash" onClick={dash}><Ic name="book" /> Курсы</button>
-            {canNotify ? <button className="btn btn-ghost btn-sm" data-action="enable-notifs" onClick={enableNotifs}><Ic name="bell" /> Включить уведомления</button> : null}
+            <button className="btn btn-ghost btn-sm" data-action="notif-settings" onClick={openNotifSettings}><Ic name="bell" /> Уведомления</button>
             <button className="btn btn-ghost btn-sm" data-action="settings" onClick={openSettings}><Ic name="settings" /> Настройки</button>
             <button className="btn btn-ghost btn-sm" data-action="logout" onClick={logout}><Ic name="logout" /> Выйти</button>
           </div>

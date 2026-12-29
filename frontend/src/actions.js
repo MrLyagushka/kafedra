@@ -38,6 +38,7 @@ export function openCourse(id) {
 export const setTab = (t) => { state.tab = t; emit(); };
 export const toggleBell = () => { state.bellOpen = !state.bellOpen; state.menuOpen = false; emit(); };
 export const toggleMenu = () => { state.menuOpen = !state.menuOpen; state.bellOpen = false; emit(); };
+export const openNotifSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("notif-settings"); };
 export const openSettings = () => { state.bellOpen = false; state.menuOpen = false; openModal("profile"); };
 
 export async function readAll() {
