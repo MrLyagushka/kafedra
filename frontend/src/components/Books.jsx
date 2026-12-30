@@ -30,6 +30,8 @@ export default function Books() {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const coarse = matchMedia("(pointer: coarse)").matches;
     let centers = [];
+    /* главная прокручивается: координаты считаем от верха первого экрана */
+    const scrolled = () => document.getElementById("landing")?.scrollTop || 0;
     function measure() {
       // целые (чётные) px: растер и offsets ложатся в пиксельную сетку
       const bw = Math.floor(Math.min(185, Math.max(88, window.innerWidth * 0.12)) / 2) * 2;
@@ -48,7 +50,7 @@ export default function Books() {
           im.style.top = `${-Math.round((bh * r.y) / r.bh)}px`;
         }
       });
-      centers = wrappers.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      centers = wrappers.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + scrolled() + r.height / 2 }; });
     }
     measure();
     window.addEventListener("resize", measure);
@@ -62,7 +64,7 @@ export default function Books() {
     const wc = new Uint8Array(N); // will-change сейчас выставлен
     const lastTy = new Float64Array(N).fill(1e9);
     let mx = -9999, my = -9999, lastMove = -9999;
-    const onMove = (e) => { mx = e.clientX; my = e.clientY; lastMove = performance.now(); };
+    const onMove = (e) => { mx = e.clientX; my = e.clientY + scrolled(); lastMove = performance.now(); };
     const onLeave = () => { mx = my = -9999; };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerleave", onLeave);
@@ -73,7 +75,7 @@ export default function Books() {
     function frame(now) {
       raf = requestAnimationFrame(frame);
       const landing = document.getElementById("landing");
-      if (landing && landing.classList.contains("gone")) { prev = now; return; }
+      if (landing && (landing.classList.contains("gone") || landing.scrollTop > window.innerHeight)) { prev = now; return; }
       const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
       const t = (now - t0) / 1000;
       const s = Math.max(window.innerWidth, window.innerHeight) * 0.085;
